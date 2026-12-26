@@ -7,8 +7,15 @@ const mobile=window.shotoMobile;
 function showImage(image){
  if(image?.dataset.src){image.src=image.dataset.src;delete image.dataset.src}
 }
-if(!mobile)all('img[data-src]').forEach(showImage);
+
 const restart=$('.restart');
+function menuArt(){
+ showImage($('.front .base'));showImage($('#name img'))
+}
+// Leave the first round trip to the cover, styles and controls.
+const posterReady=new Image();
+posterReady.onload=posterReady.onerror=menuArt;
+posterReady.src=$('#intro video').poster;
 function syncReplay(){
  const hidden=!intro.hidden||busy||active!==-1||cover.hidden;
  restart.hidden=hidden;
@@ -16,7 +23,7 @@ function syncReplay(){
  const test=$('.test-replay');
  if(test)test.hidden=hidden
 }
-const less=matchMedia('(prefers-reduced-motion: reduce)'), ease='cubic-bezier(.16,.9,.24,1)';
+const less=window.shotoMotion, ease='cubic-bezier(.16,.9,.24,1)';
 const svg=(node,tag,props)=>{
  const v=document.createElementNS('http://www.w3.org/2000/svg',tag);
  for(const [key,value] of Object.entries(props))v.setAttribute(key,value);
@@ -68,6 +75,7 @@ function select(n,focus=false){
 select(0);
 const motion=(el,steps,duration,delay=0,easing=ease)=>less.matches?null:el.animate(steps,{duration,delay,easing,fill:'backwards'});
 function showCover(focus){
+ menuArt();
  cover.hidden=false;read.hidden=back.hidden=true;
  $stage.classList.remove('read','look');$('.player').inert=false;
  entries.forEach((el,i)=>motion(el,[{translate:'-140% 0'},{translate:'0 0'}],445,i*58+45));
@@ -113,7 +121,6 @@ $('#story').addEventListener('scroll',fadeStory,{passive:true});
 new ResizeObserver(fadeStory).observe($('#story'));
 document.fonts.ready.then(fadeStory);
 function showDetail(n,focus){
- if(n===0)showImage($("#wardrobe"));
  const data=sections[n];
  cover.hidden=true;read.hidden=back.hidden=false;
  $('.player').inert=n!==0; $stage.classList.add('read'); $stage.classList.toggle('look',n===0);
@@ -136,16 +143,19 @@ const bridge=$('#gestureLayer'), brush=$('#gestureFilm');
 const clips=Array.from(document.querySelectorAll('.takeBank video'));
 const loops=poses.map(p=>p.querySelector('video'));
 const names=['home','look','rebel','bio'];
-// Use hardware-composited, pre-matted cels where per-pixel VP8 alpha is supported.
+// Use hardware-composited, pre-matted cels where per-pixel VP9 alpha is supported.
 // On iOS and in single-file exports, fall back to self-contained H.264 plus the shader.
 const nativeInk=/^(?:https?:)$/.test(location.protocol)&&!/(iPhone|iPad|iPod)/i.test(navigator.userAgent)&&
- /Chrome\/|Firefox\//.test(navigator.userAgent)&&!!clips[0].canPlayType('video/webm;codecs="vp8"')&&
+ /Chrome\/|Firefox\//.test(navigator.userAgent)&&!!clips[0].canPlayType('video/webm;codecs="vp9"')&&
  clips[0].getAttribute('data-file')?.startsWith('assets/');
 const isInk=v=>v.classList.contains('alphaCel');
 function preferMP4(v){
  if(!isInk(v)||!v.dataset.original)return false;
+ if(v.src.startsWith('blob:'))URL.revokeObjectURL(v.src);
+ v.closest('.pose')?.classList.remove('moving');
  v.classList.remove('alphaCel','movieArt');
  v.removeAttribute('data-file');
+ if(window.origin==='null'&&/^https?:/.test(location.protocol))v.crossOrigin='anonymous';
  v.preload='auto';v.muted=true;
  v.src=v.dataset.original;
  return true
@@ -154,7 +164,7 @@ if(nativeInk){
  for(const v of [...clips,...loops]){
   const file=v.getAttribute('data-file');
   v.dataset.original=file;
-  v.dataset.file=file.replace(/\.mp4$/,'.webm');
+  v.dataset.file=file.replace(/\.mp4$/,'.webm?v=17');
   v.classList.add('alphaCel');
   if(v.classList.contains('filmSrc'))v.classList.add('movieArt');
   v.addEventListener('error',()=>{
@@ -169,32 +179,77 @@ let queued=null,phase=0,currentMovie=null,flight=null,idle=null;
 function warm(v,how='auto'){
  if(v.dataset.file&&!v.hasAttribute('src')){
   const src=v.dataset.file;
+  if(!isInk(v)&&window.origin==='null'&&src.startsWith('assets/'))v.crossOrigin='anonymous';
   v.preload=how;v.muted=true;v.src=src;
   v.removeAttribute('data-file');
  }else if(v.preload!==how&&how==='auto')v.preload=how
 }
 function cue(v,how='auto'){
  if(!v||v===currentMovie||v===flight||!v.paused)return;
+ if(clips.includes(v)&&prepareCut(v))return;
  warm(v,how);
  if(v.readyState>=1&&v.currentTime>.006&&!v.seeking)v.currentTime=0
 }
-const economical=!!navigator.connection?.saveData||/^(slow-)?2g$/.test(navigator.connection?.effectiveType||'');
+const net=navigator.connection;
+const economical=!!net?.saveData||/^(slow-2g|2g|3g)$/.test(net?.effectiveType||'')||
+ (net?.downlink>0&&net.downlink<4);
+function buffered(v){
+ if(!v?.buffered.length||!Number.isFinite(v.duration))return false;
+ return v.buffered.end(v.buffered.length-1)>=v.duration-.12
+}
+function picture(i){
+ const img=poses[i+1].querySelector('.base');
+ img.fetchPriority='high';showImage(img)
+}
+// A partly buffered 1.5 s movement should never be cut into separate stills.
+// Keep these short files locally once requested. The long loops still stream.
+const cuts=new Map();
+let speculative=null;
+function prepareCut(v){
+ if(!v.dataset.file?.startsWith('assets/')||!window.fetch||!window.URL?.createObjectURL)return null;
+ if(cuts.has(v))return cuts.get(v);
+ const src=v.dataset.file;
+ if(speculative&&speculative.video!==v)speculative.abort.abort();
+ const abort=new AbortController();
+ speculative={video:v,abort};
+ const timer=setTimeout(()=>abort.abort(),9000);
+ const job=fetch(src,{signal:abort.signal,priority:'high'}).then(response=>{
+  if(!response.ok)throw Error('HTTP '+response.status);
+  return response.blob()
+ }).then(blob=>{
+  if(v.dataset.file===src){
+   v.dataset.file=URL.createObjectURL(blob);
+   warm(v)
+  }
+ }).catch(()=>{
+  if(v.dataset.file===src&&(!abort.signal.aborted||flight===v))warm(v)
+ }).finally(()=>{clearTimeout(timer);cuts.delete(v);if(speculative?.video===v)speculative=null});
+ cuts.set(v,job);
+ return job
+}
+let riverTimer;
+function startRiver(){
+ clearTimeout(riverTimer);
+ if(!riverTimer)return;
+ riverTimer=0;
+ window.shotoRiver()
+}
 function prefetch(n){
- if(less.matches||n<0||!intro.hidden||busy)return;
+ if(less.matches||n<0||!intro.hidden||busy||active!==-1)return;
  cue(directClip(-1,n));
 }
 entries.forEach((e,i)=>{
  let hint;
  e.addEventListener('pointerenter',()=>{hint=setTimeout(()=>prefetch(i),100)});
  e.addEventListener('pointerleave',()=>clearTimeout(hint));
- for(const ev of mobile?['pointerdown']:['focus','pointerdown'])e.addEventListener(ev,()=>prefetch(i),{passive:true});
+ e.addEventListener('pointerdown',()=>prefetch(i),{passive:true});
 });
 function stopTake(){
  ++phase;
  const old=idle;
  idle=null;currentMovie=null;
  if(!old)return;
- old.cancel();
+ old.dispose();
  old.video.pause()
 }
 async function runFilm(v){
@@ -203,12 +258,22 @@ async function runFilm(v){
 function playTake(n){
  stopTake();
  const pose=poses[n+1],video=loops[n+1],canvas=isInk(video)?null:pose.querySelector('canvas'),id=phase;
+ picture(n);
  if(less.matches){pose.classList.remove('moving');return}
+ if(n<1&&!riverTimer){
+  riverTimer=setTimeout(startRiver,4100)
+ }
  warm(video);
  currentMovie=video;video.loop=true;video.playbackRate=1;
  if(!video.seeking&&video.currentTime>.006)video.currentTime=0;
  let handle=0,raf=0,heartbeat=0,last=-1,primed=false,request=0;
  let lastTime=-1,stoppedAt=performance.now(),retries=0,paintedAt=0;
+ let progressAt=stoppedAt;
+ const progress=()=>{
+  progressAt=performance.now();
+  if(n<1&&primed&&buffered(video))startRiver()
+ };
+ video.addEventListener('progress',progress);
  const owns=()=>phase===id&&currentMovie===video;
  const awake=()=>owns()&&onScreen&&!document.hidden&&intro.hidden&&!less.matches;
  const cancel=()=>{
@@ -218,12 +283,17 @@ function playTake(n){
  };
  function showFrame(){
   if(!awake()||video.paused||video.seeking||video.readyState<2)return;
+  if(!primed&&!video.currentTime)return;
   const t=video.currentTime;
   if(last>=0&&Math.abs(last-t)<.001)return;
   if(canvas&&!window.shotoKey(video,canvas))return;
   last=t;paintedAt=performance.now();
   if(!pose.classList.contains('moving'))pose.classList.add('moving');
-  if(!primed){primed=true;if(!busy)primeLinks(n)}
+  if(!primed){
+   primed=true;
+   if(n<1&&buffered(video))startRiver();
+   if(!busy)primeLinks(n)
+  }
  }
  function draw(){
   handle=raf=0;
@@ -254,11 +324,15 @@ function playTake(n){
   const now=performance.now(),t=video.currentTime;
   if(lastTime!==t){lastTime=t;stoppedAt=now;retries=0}
   // A hidden tab, a system pause or decoder eviction may not dispatch playing again.
-  if(video.paused||video.ended||video.error||now-stoppedAt>2100){
+  // A new load discards the bytes already received. Buffering is not a decoder fault.
+  const waiting=video.readyState<3&&now-progressAt<4500;
+  if(video.paused||video.ended||video.error||(!waiting&&now-stoppedAt>2400)){
    if(retries<3){
     retries++;
     if(video.error||retries===3){
      if(preferMP4(video)){playTake(n);return}
+     pose.classList.remove('moving');
+     primed=false;last=-1;progressAt=now;
      video.load()
     }
     start();return
@@ -270,7 +344,7 @@ function playTake(n){
   }
   schedule()
  }
- idle={video,cancel,resume(){
+ idle={video,cancel,dispose(){cancel();video.removeEventListener('progress',progress)},resume(){
   if(!awake())return;
   retries=0;lastTime=-1;
   if(video.paused)start();else{showFrame();schedule()}
@@ -329,12 +403,13 @@ let preloadId=0;
 function primeLinks(n){
  const id=++preloadId;
  if(less.matches||economical||!onScreen)return;
- const order=n<0?[selected,(selected+1)%3,(selected+2)%3]:[-1,(n+1)%3,(n+2)%3];
- if(mobile)order.length=1;
- order.forEach((to,i)=>setTimeout(()=>{
-   if(!onScreen||id!==preloadId||active!==n||document.hidden||busy||!intro.hidden||less.matches)return;
-   cue(directClip(n,to))
- },[45,310,575][i]))
+ const v=loops[n+1];
+ const prepare=()=>{
+  if(!onScreen||id!==preloadId||active!==n||document.hidden||busy||!intro.hidden||less.matches)return;
+  if(buffered(v)){if(!speculative)cue(directClip(n,n<0?selected:-1))}
+  else if(!v.paused&&!v.error)setTimeout(prepare,650)
+ };
+ setTimeout(prepare,520)
 }
 for(const [sel,delta] of [['#prevPage',-1],['#nextPage',1],['#back',0]]){
  const prime=()=>{
@@ -380,11 +455,13 @@ async function startGesture(route,v,at=0){
   if(!isInk(v))window.shotoPrime?.(brush);
   const src=v.src;
   const speed=(route.a===2||route.b===2)?.9:(route.a===0||route.b===0)?.94:1;
-  let rejected=false,requested=false,positioned=false,wait=0,mark=performance.now();
+  let rejected=false,requested=false,positioned=false,wait=0,mark=performance.now(),received=0,silent=0;
   while(valid()){
    if(document.hidden){await beatFrame();mark=performance.now();requested=false;continue}
-   const now=performance.now();wait+=now-mark;mark=now;
-   if(v.error||rejected||wait>(attempt?5400:7200))break;
+   const now=performance.now(),dt=now-mark;mark=now;wait+=dt;silent+=dt;
+   const end=v.buffered.length?v.buffered.end(v.buffered.length-1):0;
+   if(end>received){received=end;silent=0}
+   if(v.error||rejected||silent>4800||wait>13000)break;
    if(!positioned&&v.readyState>=1){
     positioned=true;
     if(!v.seeking&&Math.abs(v.currentTime-at)>.04)v.currentTime=at
@@ -402,6 +479,7 @@ async function startGesture(route,v,at=0){
 async function playRoute(route){
  const {a,b}=route,actor=poses[a+1],dest=poses[b+1],v=directClip(a,b);
  if(!v)return false;
+ if(speculative&&speculative.video!==v)speculative.abort.abort();
  const expired=()=>route!==crossing||less.matches;
  const nextLoop=loops[b+1];
  // Keep video elements in the viewport for inline playback on mobile browsers.
@@ -411,11 +489,13 @@ async function playRoute(route){
  bridge.style.width='48px';bridge.style.height='60px';
  v.classList.add('decoding');
  cue(v);flight=v;
- if(nextLoop.hasAttribute('src')||v.readyState>=2)cue(nextLoop);
- if(!await startGesture(route,v)||expired())return false;
- // Keep the return clip ahead of speculative loads for neighbouring chapters.
- if(b>=0&&!economical&&!mobile)cue(directClip(b,-1));
- cue(nextLoop);
+ if(nextLoop.hasAttribute('src')||buffered(v))cue(nextLoop);
+ if(cuts.has(v))await cuts.get(v);
+ if(!v.hasAttribute('src'))warm(v);
+ if(expired()||!await startGesture(route,v)||expired())return false;
+ // The active transition owns the connection until it has a playable frame.
+ picture(b);
+ if(buffered(v)||!economical)cue(nextLoop);
  const drawNative=isInk(v);
  const stats=v.getVideoPlaybackQuality?.();
  let checked=false;
@@ -457,7 +537,6 @@ async function playRoute(route){
  $stage.classList.add('passing');
  routePath(route,0);
  bridge.style.opacity='0';
- cue(nextLoop);
  if(!isInk(nextLoop)){
   const init=()=>{if(!expired())window.shotoPrime?.(dest.querySelector('canvas'))};
   if(window.requestIdleCallback)requestIdleCallback(init,{timeout:720});
@@ -501,12 +580,9 @@ async function playRoute(route){
    }
   }
   routePath(route,progress);
-  if(!primed&&progress>.60&&!economical){
+  if(!primed&&(progress>.52||buffered(v))){
    primed=true;
-   const next=queued??(b<0?selected:(b+1)%3);
-   if(mobile&&b>=0&&queued===null)cue(directClip(b,-1));
-   else if(b!==next)cue(directClip(b,next));
-   if(!mobile&&b>=0&&a>=0&&queued===null)cue(directClip(b,a))
+   cue(nextLoop)
   }
   if(progress>=.908&&!started){
    started=true;
@@ -525,7 +601,12 @@ async function playRoute(route){
  }while(true);
  // Keep the last drawn frame while the resting portrait seeks and decodes.
  const until=performance.now()+760;
- while(!expired()&&!dest.classList.contains('moving')&&performance.now()<until&&!document.hidden)await beatFrame();
+ const still=dest.querySelector('.base');
+ while(!expired()&&!document.hidden&&!dest.classList.contains('moving')){
+  const now=performance.now();
+  if(now>=until&&(still.naturalWidth||now>=until+1600))break;
+  await beatFrame()
+ }
  if(!expired()&&dest.classList.contains('moving')&&Number(dest.style.opacity)<.98){
   const from=Number(dest.style.opacity),now=performance.now();
   let mix=from;
@@ -542,9 +623,9 @@ function navigate(delta){
 }
 async function switchTo(n,focus=true){
  if(!intro.hidden)return;
- if(busy){queued=n;if(n!==goal&&!economical)cue(directClip(goal,n));return}
+ if(busy){queued=n;return}
  if(n===active)return;
- if(n>=0)showImage(poses[n+1].querySelector(".base"));
+ if(less.matches)picture(n);
  busy=true;goal=n;syncReplay();openMixer(false);
  if(travel)land();
  if($stage.classList.contains('study'))setOutfit(false);
@@ -578,6 +659,7 @@ async function switchTo(n,focus=true){
   if(route.frame)directClip(a,n).cancelVideoFrameCallback(route.frame);
   commit();crossing=null;
   if(!route.running){
+   picture(n);
    const el=poses[n+1];
    el.classList.remove('moving');
    el.classList.add('active');
@@ -595,6 +677,11 @@ async function switchTo(n,focus=true){
   syncReplay()
  }
 }
+function wakePortrait(){
+ if(!document.hidden&&onScreen&&intro.hidden&&currentMovie?.paused)idle?.resume()
+}
+$stage.addEventListener('pointerdown',wakePortrait,{passive:true});
+$stage.addEventListener('keydown',wakePortrait);
 function restoreMovies(){
  if(document.hidden||!onScreen||!intro.hidden||less.matches)return;
  idle?.resume();
@@ -755,7 +842,12 @@ all('#chooser button').forEach(btn=>btn.addEventListener('click',async()=>{
 }));
 
 const movie=$('#intro video'), gate=$('.gateway'), wall=$('.danceWall');
-movie.src=mobile?movie.dataset.phone:movie.dataset.file;
+// No film request at the gate. This also makes skipping instant on cellular.
+function loadDance(){
+ if(movie.hasAttribute('src'))return;
+ movie.preload='auto';
+ movie.src=mobile?movie.dataset.phone:movie.dataset.file
+}
 const lock=(yes)=>[$('header'),player,cover,read].forEach(n=>n.inert=yes);
 let ticket=0,frame,manual=false,mix=false,baseSpeed=1,hasAudio=false,launched=false;
 const sec=5.76;
@@ -795,8 +887,9 @@ function endIntro(focus=false){
  ++ticket;cancelAnimationFrame(frame);animating=false;
  if(focus)land();
  movie.pause();movie.muted=true;
- const hold=ticket;
- setTimeout(()=>{if(hold===ticket&&intro.hidden&&movie.paused&&movie.readyState>=1&&movie.currentTime>.01)movie.currentTime=0},420);
+ if(movie.hasAttribute('src')&&!buffered(movie)&&!movie.ended){
+  movie.removeAttribute('src');movie.preload='none';movie.load()
+ }
  if(!deck.stream&&hasAudio&&deck.playing&&deck.loading){
   if(cueReady)deck.releaseCue(elapsed);
   else{
@@ -831,8 +924,8 @@ function timeFrame(id){
   cueReady=false
  }
  if(ratio>.52&&!preparingHome){
-  preparingHome=true;cue(loops[0]);
-  if(!mobile&&!less.matches&&!economical)cue(directClip(-1,selected))
+  preparingHome=true;
+  if(!less.matches)cue(loops[0])
  }
  positionMovie(ratio);
  if(ratio>=.912&&!launched){
@@ -865,6 +958,7 @@ async function dance(sound){
  notice.textContent='';
  intro.classList.remove('ready');intro.classList.add('waiting');
  gate.inert=true;
+ loadDance();
  if(movie.error||movie.networkState===3)movie.load();
  if(movie.ended||movie.currentTime>.002)movie.currentTime=0;
  movie.muted=mobile||!sound||deck.index!==0||deck.level===0;
@@ -1019,7 +1113,9 @@ document.addEventListener('visibilitychange',()=>{
  }
 });
 
+let outfitTicket=0;
 function setOutfit(full){
+ ++outfitTicket;
  const fit=$('#fit'), model=$('#wardrobe');
  $stage.classList.toggle('study',full);
  model.hidden=!full;
@@ -1030,11 +1126,24 @@ function setOutfit(full){
 
  if(full)motion(model,[{translate:'0 7%',scale:'.86',opacity:0},{translate:'0 0',scale:'1',opacity:1}],315)
 }
-$('#fit').onclick=()=>{
+for(const ev of ['pointerenter','focus','pointerdown'])$('#fit').addEventListener(ev,()=>showImage($('#wardrobe')));
+$('#fit').onclick=async()=>{
  if(busy||active!==0)return;
- const open=$('#wardrobe').hidden;
- setOutfit(open);
-
+ const fit=$('#fit'),model=$('#wardrobe');
+ if(!model.hidden){setOutfit(false);return}
+ const id=++outfitTicket;
+ fit.setAttribute('aria-busy','true');
+ showImage(model);
+ try{
+  await model.decode();
+  if(id===outfitTicket&&!busy&&active===0)setOutfit(true)
+ }catch{
+  if(id===outfitTicket){
+   model.dataset.src=model.getAttribute('src');
+   model.removeAttribute('src');
+   fit.querySelector('span').textContent='Загрузить ещё раз'
+  }
+ }finally{fit.removeAttribute('aria-busy')}
 };
 restart.onclick=()=>{if(!restart.hidden&&!busy&&active===-1)begin(true)};
 $('#skip').onclick=()=>endIntro(true);

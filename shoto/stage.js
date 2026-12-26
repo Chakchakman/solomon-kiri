@@ -1,7 +1,17 @@
 /* The print, wake and LP share one clock, including while reading. */
 (()=>{
 'use strict';
-const $=q=>document.querySelector(q), root=$('#stage'),quiet=matchMedia('(prefers-reduced-motion:reduce)');
+const $=q=>document.querySelector(q), root=$('#stage'),systemMotion=matchMedia('(prefers-reduced-motion:reduce)');
+const optIn=$('#enableMotion');
+const quiet=window.shotoMotion=new EventTarget();
+function updateMotion(reduce){
+ quiet.matches=reduce;
+ optIn.hidden=!reduce;
+ quiet.dispatchEvent(new Event('change'))
+}
+updateMotion(systemMotion.matches);
+optIn.addEventListener('click',()=>updateMotion(false));
+systemMotion.addEventListener('change',()=>updateMotion(systemMotion.matches));
 const mobile=window.shotoMobile;
 const below=$('#current'),above=$('#sparks'), g=below.getContext('2d'),fx=above.getContext('2d');
 let W=1,H=1,u=1,small=false, mode=-1, entered=0, t=0,last=0,rx=0,ry=0,tx=0,ty=0;
@@ -122,12 +132,13 @@ function prepareFish(v){
  v.muted=true;v.preload='auto';v.src=v.dataset.file;
  delete v.dataset.file
 }
-// On fast connections, the other side can be primed once the current loop is safe.
-function prepareOther(v){
- const net=navigator.connection;
- if(mobile||v!==swimming||v.paused||net?.saveData||(net?.effectiveType&&net.effectiveType!=='4g'))return;
- if(v.buffered.length&&v.buffered.end(0)>=v.duration-.05)prepareFish(v===shoal[0]?shoal[1]:shoal[0])
-}
+// Let the selected portrait start first. No background movie competes with
+// the gateway, and the opposite side is only loaded on explicit intent.
+let readyForFish=false;
+window.shotoRiver=()=>{
+ readyForFish=true;
+ fish()
+};
 function retryFish(v){
  if(v!==swimming||!v.paused||fishRetry||attempt>=3)return;
  fishRetry=setTimeout(()=>{fishRetry=0;fish()},[60,200,650][attempt++])
@@ -135,8 +146,11 @@ function retryFish(v){
 function fish(){
  const active=shoal[Number(root.dataset.side==='B')];
  const show=visible&&!document.hidden&&!quiet.matches&&mode<1&&!root.classList.contains('study');
- if(show)prepareFish(active);
- const next=show&&!occluded()?active:null;
+ if(active.dataset.poster&&!occluded()){
+  active.poster=active.dataset.poster;delete active.dataset.poster
+ }
+ const next=show&&readyForFish&&!occluded()?active:null;
+ if(next)prepareFish(active);
  if(next!==swimming){
   clearTimeout(fishRetry);fishRetry=attempt=0;
   const old=swimming;swimming=next;
@@ -148,8 +162,8 @@ function fish(){
 }
 for(const v of shoal){
  v.addEventListener('pause',()=>retryFish(v));
- v.addEventListener('playing',()=>{if(swimming===v)attempt=0;prepareOther(v)});
- v.addEventListener('progress',()=>prepareOther(v));
+ v.addEventListener('playing',()=>{if(swimming===v)attempt=0});
+
  v.addEventListener('canplay',()=>{if(swimming===v&&v.paused)fish()})
 }
 // Unlock muted playback again on a gesture if the browser suspended the frame.
@@ -159,10 +173,6 @@ function wakeFish(){
 }
 root.addEventListener('pointerdown',wakeFish,{passive:true});
 root.addEventListener('keydown',wakeFish);
-for(const button of document.querySelectorAll('#prevTrack,#nextTrack,.miniDisc')){
- const prime=()=>prepareFish(shoal[Number(root.dataset.side!=='B')]);
- for(const ev of ['pointerenter','focus','pointerdown'])button.addEventListener(ev,prime,{passive:true})
-}
 window.addEventListener('pageshow',running);
 
 new MutationObserver(running).observe(root,{attributes:true,attributeFilter:['data-side','class','data-page']});

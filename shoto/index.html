@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#17110e">
 <title>Шото — анкета персонажа · QUESTPOST</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="look.css?v=15">
+<link rel="preload" as="image" href="assets/First.webp?v=17" fetchpriority="high">
+<link rel="stylesheet" href="look.css?v=17">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -24,11 +25,11 @@
 <symbol id="mount" viewBox="0 0 200 200"><circle r="100" cx="100" cy="100"/><path d="M0 114 58 103 96 68 122 90 139 78 198 114ZM0 129 120 116 200 128ZM5 140 103 130 195 145ZM24 158 69 145 188 154Z" fill="var(--ink)"/><path d="m75 90 21-22 17 16-12-4-2 7-10-6Z" fill="var(--bone)"/></symbol>
 </defs>
 </svg>
-<main class="scene dancing" id="stage" data-version="16" aria-labelledby="name">
+<main class="scene dancing" id="stage" data-version="17" aria-labelledby="name">
 <div class="sky" aria-hidden="true"></div><div id="lastSky" aria-hidden="true"></div>
 <div id="river" aria-hidden="true">
-  <video id="goldfish" loop preload="none" playsinline disablepictureinpicture muted poster="assets/amber.webp" data-file="assets/amber.mp4?v=13"></video>
-  <video id="catfish" loop preload="none" playsinline disablepictureinpicture muted poster="assets/indigo.webp" data-file="assets/indigo.mp4?v=13"></video>
+  <video id="goldfish" loop preload="none" playsinline disablepictureinpicture muted data-poster="assets/amber.webp?v=17" data-file="assets/amber.mp4?v=17"></video>
+  <video id="catfish" loop preload="none" playsinline disablepictureinpicture muted data-poster="assets/indigo.webp?v=17" data-file="assets/indigo.mp4?v=17"></video>
 </div>
 <div class="grain" aria-hidden="true"></div><div class="moon" aria-hidden="true"></div><div id="themeRing" aria-hidden="true"><i></i></div>
 <canvas id="current" aria-hidden="true"></canvas><div class="screenprint"></div>
@@ -53,23 +54,23 @@
 <video id="bladeHair" playsinline muted disablepictureinpicture preload="none" data-file="assets/bladeHair.mp4"></video>
 </div><canvas id="gestureFilm" width="1" height="1"></canvas></div>
 <div class="pose front active">
-<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Hero.webp" alt="">
+<img decoding="async" fetchpriority="high" draggable="false" class="base" data-src="assets/Hero.webp?v=17" alt="">
 <canvas class="drawn" width="1" height="1"></canvas>
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="metadata" data-file="assets/settleHD.mp4"></video>
 <span class="flashpoint"></span><span class="flashpoint steel"></span></div>
 <div class="pose hair">
-<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Lock.webp" alt="">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Lock.webp?v=17" alt="">
 <canvas class="drawn" width="1" height="1"></canvas>
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/combStay.mp4"></video>
 
 <span class="flashpoint"></span><span class="flashpoint steel"></span></div>
 <div class="pose rebel">
-<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Grit.webp" alt="">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Grit.webp?v=17" alt="">
 <canvas class="drawn" width="1" height="1"></canvas>
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/dareStay.mp4"></video>
 <span class="flashpoint"></span></div>
 <div class="pose blade">
-<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Saber.webp" alt="">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Saber.webp?v=17" alt="">
 <canvas class="drawn" width="1" height="1"></canvas>
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/bladeStay.mp4"></video>
 <span class="flashpoint"></span></div>
@@ -77,7 +78,7 @@
 <canvas id="sparks" aria-hidden="true"></canvas>
 
 <div id="cover">
-<h1 id="name" aria-label="Шото"><img src="assets/Logo.webp" alt="Шото" draggable="false"><svg viewBox="0 0 45 94" aria-hidden="true" class="seal">
+<h1 id="name" aria-label="Шото"><img fetchpriority="low" decoding="async" data-src="assets/Logo.webp?v=17" alt="Шото" draggable="false"><svg viewBox="0 0 45 94" aria-hidden="true" class="seal">
 <path d="M1 1 44 0 43 92 0 94Z" fill="#b0170f"/><path d="M4 4 41 3 40 89 3 91Z" fill="none" stroke="currentColor" stroke-width="2"/>
 <g fill="none" stroke="currentColor" stroke-width="3.4"><path d="m14 10 7 4m-10 2 7 4m-4 7q13-2 18-14M15 34h14l-.3 11H14m2-5.5h13M21 50v4m-9 6v-6h19q0 12-14 16M19 73v13m1-8 10 4"/></g></svg></h1>
 <div id="facts" role="group" aria-label="О Шото">
@@ -98,7 +99,7 @@
 <div id="detail" hidden>
  <div class="inkwell"></div>
  <button id="fit" title="Посмотреть Шото в полный рост"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 12V2H12V5H5V12ZM20 2H30V12H27V5H20ZM2 20H5V27H12V30H2ZM27 20H30V30H20V27H27Z"/></svg><span>В полный рост</span></button>
- <img id="wardrobe" data-src="assets/Stance.webp" alt="Шото в полный рост, с мечом за плечом" hidden>
+ <img id="wardrobe" data-src="assets/Stance.webp?v=17" alt="Шото в полный рост, с мечом за плечом" hidden>
  <article aria-labelledby="topic">
   <div class="folio"><span>Шото</span><b></b><span id="page"></span></div>
   <h2 id="topic" tabindex="-1"></h2>
@@ -123,6 +124,7 @@
 <header>
  <div class="brand"><svg><use href="#crest"/></svg><span>QUESTPOST</span></div>
  <div class="tools">
+ <button type="button" id="enableMotion" hidden aria-label="Включить анимации Шото" title="Включить анимации Шото"><svg><use href="#play"/></svg><span>Движение</span></button>
  <button class="restart" hidden aria-label="Повторить вступление" title="Повторить вступление"><svg><use href="#again"/></svg></button>
  <button class="miniDisc" aria-label="Сменить пластинку и оформление" title="Сменить пластинку и оформление"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="5"/><path d="M6 16A10 10 0 0 1 16 6M26 16A10 10 0 0 1 16 26" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="sideName">A</span></button>
  <div class="mixer">
@@ -163,7 +165,7 @@
 </div>
 <div id="cut" aria-hidden="true"><i></i><i></i><i></i><svg viewBox="-60 -60 120 120"><use href="#crest" x="-46" y="-46" width="92" height="92"/></svg></div>
 <div id="intro" class="ready" aria-label="Вступление">
- <div class="danceWall"><video muted playsinline disablepictureinpicture preload="auto" poster="assets/First.webp" data-file="assets/stepsA.mp4" data-phone="assets/stepsPhone.mp4"></video></div>
+ <div class="danceWall"><video muted playsinline disablepictureinpicture preload="none" poster="assets/First.webp?v=17" data-file="assets/stepsA.mp4?v=17" data-phone="assets/stepsPhone.mp4?v=17"></video></div>
  <div class="gateway"><span id="startError" role="status"></span>
   <div class="brand"><svg><use href="#crest"/></svg><span>QUESTPOST</span></div>
   <button disabled id="start"><svg><use href="#play"/></svg><span>Начать с музыкой</span></button>
@@ -184,8 +186,8 @@
 <script src="spin.js?v=16"></script>
 
 
-<script src="stage.js?v=14"></script>
-<script src="key.js?v=14"></script>
-<script src="scene.js?v=14"></script>
+<script src="stage.js?v=17"></script>
+<script src="key.js?v=17"></script>
+<script src="scene.js?v=17"></script>
 </body>
 </html>

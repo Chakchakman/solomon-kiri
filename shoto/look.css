@@ -1,6 +1,6 @@
-@font-face{font-family:Golos;src:url(assets/golos.ttf)}
-@font-face{font-family:Rubik;src:url(assets/rubik.ttf)}
-@font-face{font-family:Russo;src:url(assets/russo.ttf)}
+@font-face{font-family:Golos;src:url(assets/golos.woff2);font-display:swap}
+@font-face{font-family:Rubik;src:url(assets/rubik.woff2);font-display:swap}
+@font-face{font-family:Russo;src:url(assets/russo.woff2);font-display:swap}
 *{box-sizing:border-box}
 :root{--ink:#15110f;--bone:#fff0d2;--orange:#ff7123;--blue:#4bc3b1;--ease:cubic-bezier(.19,.92,.22,1)}
 body{margin:0;background:var(--ink);font-family:Golos,sans-serif;color:var(--ink);font-synthesis:none}
@@ -1177,3 +1177,9 @@ html:not(.try) #stage{min-height:0;height:100%}
 #choices{pointer-events:none}
 #choices .entry{pointer-events:auto}
 .plinth,.disc{touch-action:none;-webkit-touch-callout:none}
+
+/* A direct opt-in when the device requests reduced motion. */
+#stage #enableMotion{gap:.24em;width:auto;padding-inline:.65em;text-transform:uppercase;font:12px Russo,sans-serif}
+#stage #enableMotion svg{width:1.15em;height:1.15em}
+@media(max-width:520px){#stage #enableMotion span{display:none}#stage #enableMotion{min-width:34px}}
+@media(max-width:370px){#stage:has(#enableMotion:not([hidden])) header .brand span{display:none}}
