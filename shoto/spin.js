@@ -1,4 +1,4 @@
-/* A self-contained platter. One decoded record, plus a small reverse window for scratching. */
+/* Interactive turntable. The desktop and streaming player share the vinyl processor. */
 (() => {
   'use strict';
   const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
@@ -27,6 +27,7 @@
       listen(disc, 'pointerdown', e => {
         if (e.button !== 0 || !e.isPrimary || this.pointer !== null) return;
         this.ignoreClick = 0;
+        if(this.scratching&&this.vinyl)this.vinyl.port.postMessage('grip');
         this.pointer = e.pointerId;
         this.start = this.previous = this._point(e);
         this.direction=null;
@@ -98,9 +99,9 @@
       this.previous = b;
       if (!a) return;
       let dx = b.x - a.x, dy = b.y - a.y;
-      if(!hover&&this.finger&&!this.dragged){
+      if(!hover&&(this.finger||this.vinyl)&&!this.dragged){
         dx=b.x-this.start.x;dy=b.y-this.start.y;
-        if(Math.hypot(dx,dy)*this.radius<5)return;
+        if(Math.hypot(dx,dy)*this.radius<(this.finger?5:3))return;
         this.dragged=true;
         const dist=Math.hypot(dx,dy),along=Math.abs(this.start.x*dy-this.start.y*dx);
         // Keep straight pushes predictable near the spindle and on radial swipes.
@@ -113,7 +114,11 @@
       const slide = (dx - .65 * dy) * 112;
       const nearAxis = Math.min(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < .21;
       let degrees=hover?slide*.76:(this.linear||nearAxis?slide:theta);
-      if(!hover&&this.finger){
+      if(!hover&&this.vinyl){
+        if(this.direction==='x')degrees=dx*112;
+        else if(this.direction==='y')degrees=-dy*112;
+        else degrees=clamp(degrees,-85,85)
+      }else if(!hover&&this.finger){
         if(this.direction==='x')degrees=dx*128;
         else if(this.direction==='y')degrees=-dy*128;
         else degrees=clamp(degrees,-65,65)*1.45
@@ -121,11 +126,15 @@
       this._begin();
       this._drag(degrees);
     }
-    _drag(degrees){this.pending+=degrees}
+    _drag(degrees){
+      this.pending+=degrees;
+      if(this.vinyl&&this.playing&&this.voice)this.vinyl.port.postMessage(degrees/200)
+    }
     _begin() {
       clearTimeout(this.release);
-      if (this.pointer === null) this.release = setTimeout(() => this._end(), 104);
+      if (this.pointer === null) this.release = setTimeout(() => this._end(), this.vinyl ? 135 : 104);
       if (!this.scratching) {
+        if(this.vinyl)this._grab();
         this.scratching = true;
         this._emit();
       }
@@ -136,13 +145,16 @@
       this.pointer = this.previous = null;
       if (id !== null && this.disc.hasPointerCapture(id)) this.disc.releasePointerCapture(id);
       if (this.scratching) {
+        this.vinyl?.port.postMessage('release');
         this.scratching = false;
         this._emit();
       }
     }
     scratch(seconds) {
       if (this.dead || !Number.isFinite(seconds)) return;
+      this.keyPush=true;
       this._begin();
+      this.keyPush=false;
       this._drag(clamp(seconds,-1.5,1.5)*200);
     }
     _tick(t) {
@@ -159,7 +171,7 @@
       const motor = this.scratching || this.motion.matches ? 0 : dt * this.speed * (this.playing?39:18) * rpm;
       this.angle += delta + motor;
       if (Math.abs(delta + motor) > 1e-7) this.onRotate(this.angle);
-      if (this.playing && !this.loading && this.buffer) this._rate(this.speed);
+      if (this.playing && !this.loading && this.buffer) this._rate(this.vinyl?1:this.speed);
     }
 
     toggle() {
@@ -208,6 +220,52 @@
       this.level = clamp(value, 0, 1);
       if (this.master) this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, .012);
     }
+    // Keep a single player on the beat. Scratch a short window centred at
+    // the exact playhead, before the shared volume control.
+    _prepareVinyl(){
+      const ctx=this.ctx;
+      if(!ctx.audioWorklet||!window.AudioWorkletNode)return;
+      const code='('+grooveModule.toString()+')()';
+      const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      ctx.audioWorklet.addModule(url).then(()=>{
+        if(this.dead)return;
+        const node=new AudioWorkletNode(ctx,'vinyl',{
+          outputChannelCount:[2],processorOptions:{desktop:true}
+        });
+        const bus=this.bus=ctx.createGain();
+        node.connect(this.output());
+        bus.connect(node);
+        this.vinyl=node;
+        node.onprocessorerror=()=>{
+          bus.disconnect();node.disconnect();bus.connect(this.output());
+          this.vinyl=null
+        };
+        // Loading the effect never blocks the first note.
+        if(this.voice){
+          this.voice.gain.disconnect();
+          this.voice.gain.connect(bus);
+          if(this.scratching)this._grab()
+        }
+      }).catch(noop).finally(()=>URL.revokeObjectURL(url))
+    }
+    _grab(){
+      const b=this.buffer,head=this.vinyl;
+      if(!head||!this.voice||this.loading||!this.playing)return;
+      const half=Math.floor(Math.min(2*b.sampleRate,b.length/2));
+      if(half<6)return;
+      const start=wrap(Math.round(this.position*b.sampleRate)-half,b.length);
+      const n=2*half,first=Math.min(n,b.length-start);
+      const channels=[];
+      for(let c=0;c<Math.min(b.numberOfChannels,2);c++){
+        const samples=new Float32Array(n);
+        b.copyFromChannel(samples.subarray(0,first),c,start);
+        if(first<n)b.copyFromChannel(samples.subarray(first),c,0);
+        channels.push(samples)
+      }
+      const type=this.pointer===null&&!this.keyPush?'hover':'hold';
+      head.port.postMessage({type,channels,level:.84*(this.tracks[this.index].gain||1)},
+                            channels.map(ch=>ch.buffer))
+    }
     async _wake() {
       clearTimeout(this.sleep);
       if (this.ctx.state !== 'running') await this.ctx.resume();
@@ -230,6 +288,7 @@
           const Context=window.AudioContext||window.webkitAudioContext;
           try{this.ctx=new Context({latencyHint:'interactive',sampleRate:44100})}
           catch{this.ctx=new Context({latencyHint:'interactive'})}
+          try{this._prepareVinyl()}catch{}
         }
         // Resume on the actual user gesture, before any network wait.
         const ready = this._wake();
@@ -322,6 +381,7 @@
       }
     }
     _stop() {
+      this.vinyl?.port.postMessage('reset');
       if (!this.voice) return;
       const t = this.ctx.currentTime;
       this._advance(t);
@@ -348,12 +408,13 @@
         const t = ctx.currentTime;
         src.loop = !backwards;
         src.playbackRate.value = Math.abs(rate);
-        src.connect(gain).connect(this.output());
+        src.connect(gain).connect(this.bus||this.output());
         gain.gain.setValueAtTime(0, t);
         gain.gain.setTargetAtTime(.84 * (this.tracks[this.index].gain || 1), t, .006);
         src.onended = () => { src.disconnect(); gain.disconnect(); };
         src.start(t, backwards ? 0 : this.offset);
         this.voice = {src, gain, time:t, rate, left:src.buffer.duration};
+        if(this.vinyl&&this.scratching)this._grab();
       } else {
         const t = ctx.currentTime;
         this._advance(t);
@@ -367,6 +428,7 @@
       clearTimeout(this.sleep);
       cancelAnimationFrame(this.raf);
       this.events.forEach(off => off());
+      this.vinyl?.disconnect();
       this.ctx?.close().catch(noop);
       this.buffer = this.reverse = null;
     }
@@ -375,15 +437,34 @@
   // second needle over a short snapshot of the record. No seeks or full decode.
   function grooveModule(){
     class Vinyl extends AudioWorkletProcessor {
-      constructor(){
+      constructor(options){
         super();
+        this.desktop=!!options?.processorOptions?.desktop;
         this.size=Math.ceil(sampleRate*2);
-        this.ring=[new Float32Array(this.size),new Float32Array(this.size)];
-        this.slice=[new Float32Array(this.size),new Float32Array(this.size)];
+        if(!this.desktop){
+          this.ring=[new Float32Array(this.size),new Float32Array(this.size)];
+          this.slice=[new Float32Array(this.size),new Float32Array(this.size)]
+        }
         this.reset();
         this.port.onmessage=({data})=>{
           if(data==='reset')this.reset();
-          else if(data==='hold'){
+          else if(this.desktop&&data==='grip')this.hover=false;
+          else if(this.desktop&&data.channels){
+            this.hover=data.type==='hover';
+            // Re-grab during the short release fade without jumping to a new sample.
+            if(this.slice&&this.mix>0){
+              this.down=true;this.tail=0;
+              return
+            }
+            this.slice=data.channels;
+            this.length=this.slice[0].length;
+            this.level=data.level;
+            this.pressure=this.hover ? .68 : 1;
+            this.goal=this.read=this.length/2;
+            this.down=true;this.tail=0;
+            this.speed=1;this.gain=1;
+            this.mix=0;this.lowL=this.lowR=0
+          }else if(data==='hold'&&!this.desktop){
             this.length=Math.min(this.write,this.size);
             const end=this.write%this.size;
             for(let ch=0;ch<2;ch++){
@@ -407,7 +488,9 @@
       }
       reset(){
         this.write=this.read=this.goal=this.speed=this.mix=this.gain=0;
-        this.down=false;this.tail=this.length=this.lowL=this.lowR=0
+        this.down=false;this.tail=this.length=this.lowL=this.lowR=0;
+        this.level=this.pressure=1;this.hover=false;
+        if(this.desktop)this.slice=null
       }
       sample(buf,i,t){
         const a=buf[i-1],b=buf[i],c=buf[i+1],d=buf[i+2];
@@ -417,6 +500,11 @@
         const input=inputs[0],output=outputs[0],size=this.size;
         const left=input[0],right=input[1]||left;
         if(!left)return true;
+        if(this.desktop&&(!this.slice||(!this.down&&this.tail<=0&&this.mix===0))){
+          output[0].set(left);output[1].set(right);
+          this.slice=null;
+          return true
+        }
         if(!this.down&&this.tail<=0&&this.mix===0){
           const pos=this.write%size;
           if(pos+left.length<=size){
@@ -426,25 +514,35 @@
             return true
           }
         }
-        const l=this.slice[0],r=this.slice[1];
-        const ease=1/(.011*sampleRate),fade=1/(sampleRate*.024);
+        const l=this.slice[0],r=this.slice[1]||l;
+        const ease=1/((this.desktop ? .009 : .011)*sampleRate);
+        const fade=1/(sampleRate*(this.desktop ? .036 : .024));
+        const follow=sampleRate*(this.desktop ? .032 : .039);
         for(let i=0;i<left.length;i++){
-          const w=this.write++%size;
-          this.ring[0][w]=left[i];this.ring[1][w]=right[i];
+          if(!this.desktop){
+            const w=this.write++%size;
+            this.ring[0][w]=left[i];this.ring[1][w]=right[i]
+          }
           const touch=this.down||this.tail>0;
           if(this.tail>0)this.tail--;
           if((!touch&&this.mix<=0)||this.length<6){
             output[0][i]=left[i];output[1][i]=right[i];continue
           }
-          this.mix=touch?Math.min(1,this.mix+fade*2):Math.max(0,this.mix-fade);
+          this.mix=touch?Math.min(1,this.mix+fade*(this.desktop?3:2)):Math.max(0,this.mix-fade);
           // Smooth acceleration through zero. Reading faster raises the pitch.
-          const target=touch?Math.max(-4,Math.min(4,(this.goal-this.read)/(.039*sampleRate))):1;
+          const target=touch?Math.max(-4,Math.min(4,(this.goal-this.read)/follow)):1;
           this.speed+=(target-this.speed)*ease;
           this.read=Math.max(1,Math.min(this.length-3,this.read+this.speed));
           const j=Math.floor(this.read),f=this.read-j;
           const amp=Math.min(1,Math.abs(this.speed)*5);
           this.gain+=(amp-this.gain)*ease*2;
-          const dry=1-this.mix,wet=this.mix*this.gain;
+          // A passing mouse grazes the record. A firm grip stops it fully.
+          if(this.desktop){
+            const pressure=this.hover ? .68 : 1;
+            this.pressure+=Math.max(-fade,Math.min(fade,pressure-this.pressure))
+          }
+          const blend=this.mix*this.pressure;
+          const dry=1-blend,wet=blend*this.gain*this.level;
           const tone=.94/(1+.34*Math.max(0,Math.abs(this.speed)-1));
           this.lowL+=tone*(this.sample(l,j,f)-this.lowL);
           this.lowR+=tone*(this.sample(r,j,f)-this.lowR);
