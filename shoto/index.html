@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17110e">
+<title>Шото — анкета персонажа · QUESTPOST</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="look.css?v=11">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="crest" viewBox="-50 -50 100 100"><circle r="46" fill="none" stroke="currentColor" stroke-width="6"/>
+<path id="mag" d="M-34-16C-24-43 12-49 18-28C23-7 1 3-8-14C-15-27-25-25-34-16Z"/><use href="#mag" transform="rotate(120)"/><use href="#mag" transform="rotate(240)"/></symbol>
+<symbol id="again" viewBox="0 0 32 32"><path d="M6.5 14a10.4 10.4 0 1 1 2 8" fill="none" stroke="currentColor" stroke-width="3.3"/><path d="M1 6 1.8 17.6 13 14Z"/></symbol>
+<symbol id="volume" viewBox="0 0 32 32"><path d="M3 11h5L16 4V28L8 21H3Z"/></symbol>
+<symbol id="close" viewBox="0 0 32 32"><path d="M5 8 8 5 16 13 24 5 27 8 19 16 27 24 24 27 16 19 8 27 5 24 13 16Z"/></symbol>
+<symbol id="play" viewBox="0 0 32 32"><path d="M8 3 29 16 8 29Z"/></symbol>
+<symbol id="pause" viewBox="0 0 32 32"><path d="M7 4H14V28H7ZM18 4H25V28H18Z"/></symbol>
+<symbol id="next" viewBox="0 0 32 32"><path d="M4 5 20 16 4 27ZM21 5H26V27H21Z"/></symbol>
+<symbol id="arr" viewBox="0 0 40 32"><path d="M1 13H24L17 5L22 1L39 16L20 31L16 27L24 19H1Z"/></symbol>
+<symbol id="cursor" viewBox="0 0 60 60"><path d="M1 4 60 30 6 56 23 31Z"/></symbol>
+<symbol id="mount" viewBox="0 0 200 200"><circle r="100" cx="100" cy="100"/><path d="M0 114 58 103 96 68 122 90 139 78 198 114ZM0 129 120 116 200 128ZM5 140 103 130 195 145ZM24 158 69 145 188 154Z" fill="var(--ink)"/><path d="m75 90 21-22 17 16-12-4-2 7-10-6Z" fill="var(--bone)"/></symbol>
+</defs>
+</svg>
+<main class="scene" id="stage" data-version="12" aria-labelledby="name">
+<div class="sky" aria-hidden="true"></div><div id="lastSky" aria-hidden="true"></div>
+<div id="river" aria-hidden="true">
+  <video id="goldfish" loop preload="none" playsinline disablepictureinpicture muted poster="assets/amber.webp" data-file="assets/amber.mp4"></video>
+  <video id="catfish" loop preload="none" playsinline disablepictureinpicture muted poster="assets/indigo.webp" data-file="assets/indigo.mp4"></video>
+</div>
+<div class="grain" aria-hidden="true"></div><div class="moon" aria-hidden="true"></div><div id="themeRing" aria-hidden="true"><i></i></div>
+<canvas id="current" aria-hidden="true"></canvas><div class="screenprint"></div>
+<svg class="strokes" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#170f0be6" d="M0 869 364 693 232 767 596 608 385 719 873 539 478 754 948 601 720 775 1440 548V900H0Z"/>
+<path fill="#130f0d" d="M0 816 575 690 488 731 879 657 1440 581V900H0Z"/>
+<path fill="#fc7720" d="m0 814 492-104-42 12L0 838ZM0 847l110-20L0 851Z"/>
+</svg>
+<svg class="flecks" aria-hidden="true" viewBox="0 0 1000 700" preserveAspectRatio="none"></svg>
+<div class="actors" aria-hidden="true">
+<div id="gestureLayer" hidden><div class="takeBank" aria-hidden="true"><video id="combIn" playsinline muted disablepictureinpicture preload="none" data-file="assets/combIn.mp4"></video>
+<video id="combOut" playsinline muted disablepictureinpicture preload="none" data-file="assets/combOut.mp4"></video>
+<video id="dareIn" playsinline muted disablepictureinpicture preload="none" data-file="assets/turnIn.mp4"></video>
+<video id="dareOut" playsinline muted disablepictureinpicture preload="none" data-file="assets/turnOut.mp4"></video>
+<video id="frontBlade" playsinline muted disablepictureinpicture preload="none" data-file="assets/frontBlade.mp4"></video>
+<video id="bladeFront" playsinline muted disablepictureinpicture preload="none" data-file="assets/bladeFront.mp4"></video>
+<video id="hairTurn" playsinline muted disablepictureinpicture preload="none" data-file="assets/hairTurn.mp4"></video>
+<video id="turnHair" playsinline muted disablepictureinpicture preload="none" data-file="assets/turnHair.mp4"></video>
+<video id="turnBlade" playsinline muted disablepictureinpicture preload="none" data-file="assets/turnBlade.mp4"></video>
+<video id="bladeTurn" playsinline muted disablepictureinpicture preload="none" data-file="assets/bladeTurn.mp4"></video>
+<video id="hairBlade" playsinline muted disablepictureinpicture preload="none" data-file="assets/hairBlade.mp4"></video>
+<video id="bladeHair" playsinline muted disablepictureinpicture preload="none" data-file="assets/bladeHair.mp4"></video>
+</div><canvas id="gestureFilm" width="1" height="1"></canvas></div>
+<div class="pose front active">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Hero.webp" alt="">
+<canvas class="drawn" width="1" height="1"></canvas>
+<video class="filmSrc" muted playsinline disablepictureinpicture loop preload="metadata" data-file="assets/settleHD.mp4"></video>
+<span class="flashpoint"></span><span class="flashpoint steel"></span></div>
+<div class="pose hair">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Lock.webp" alt="">
+<canvas class="drawn" width="1" height="1"></canvas>
+<video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/combStay.mp4"></video>
+
+<span class="flashpoint"></span><span class="flashpoint steel"></span></div>
+<div class="pose rebel">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Grit.webp" alt="">
+<canvas class="drawn" width="1" height="1"></canvas>
+<video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/dareStay.mp4"></video>
+<span class="flashpoint"></span></div>
+<div class="pose blade">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Saber.webp" alt="">
+<canvas class="drawn" width="1" height="1"></canvas>
+<video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/bladeStay.mp4"></video>
+<span class="flashpoint"></span></div>
+</div>
+<canvas id="sparks" aria-hidden="true"></canvas>
+
+<div id="cover">
+<h1 id="name" aria-label="Шото"><img src="assets/Logo.webp" alt="Шото" draggable="false"><svg viewBox="0 0 45 94" aria-hidden="true" class="seal">
+<path d="M1 1 44 0 43 92 0 94Z" fill="#b0170f"/><path d="M4 4 41 3 40 89 3 91Z" fill="none" stroke="currentColor" stroke-width="2"/>
+<g fill="none" stroke="currentColor" stroke-width="3.4"><path d="m14 10 7 4m-10 2 7 4m-4 7q13-2 18-14M15 34h14l-.3 11H14m2-5.5h13M21 50v4m-9 6v-6h19q0 12-14 16M19 73v13m1-8 10 4"/></g></svg></h1>
+<div id="facts" role="group" aria-label="О Шото">
+  <dl class="stats">
+   <div><dt>Раса</dt><dd>Человек</dd></div>
+   <div><dt>Возраст</dt><dd>30 лет</dd></div>
+   <div><dt>Рост</dt><dd>175 см</dd></div>
+   <div><dt>Вес</dt><dd>66 кг</dd></div>
+  </dl>
+  <dl class="route">
+   <div><dt>Откуда родом</dt><dd>Сейд-Хе</dd></div>
+   <div><dt>Сейчас</dt><dd><svg viewBox="0 0 18 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 0C3.6 0 .7 3.9.7 8.2.7 13 5 17.1 9 22c3.7-4.9 8.3-9 8.3-13.8C17.3 3.9 14.4 0 9 0ZM9 4.9a3.3 3.3 0 1 0 .01 6.6A3.3 3.3 0 0 0 9 4.9Z"/></svg>Квестпост</dd></div>
+  </dl>
+</div>
+<nav id="choices" aria-label="Разделы анкеты"></nav>
+<div class="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Выбор</span><span><kbd>Enter</kbd> Открыть</span></div>
+</div>
+<div id="detail" hidden>
+ <div class="inkwell"></div>
+ <button id="fit" title="Посмотреть Шото в полный рост"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 12V2H12V5H5V12ZM20 2H30V12H27V5H20ZM2 20H5V27H12V30H2ZM27 20H30V30H20V27H27Z"/></svg><span>В полный рост</span></button>
+ <img id="wardrobe" src="assets/Stance.webp" alt="Шото в полный рост, с мечом за плечом" hidden>
+ <article aria-labelledby="topic">
+  <div class="folio"><span>Шото</span><b></b><span id="page"></span></div>
+  <h2 id="topic" tabindex="-1"></h2>
+  <div id="story" tabindex="0" role="region" aria-labelledby="topic"></div>
+  <nav class="turn" aria-label="Соседние разделы"><button id="prevPage" aria-label="Предыдущий раздел"><svg class="prev"><use href="#arr"/></svg></button><button id="nextPage"><span></span><svg><use href="#arr"/></svg></button>
+   <button type="button" id="readCue" aria-label="Читать дальше" aria-controls="story" title="Читать дальше" hidden>
+    <svg class="cueRecord" viewBox="0 0 48 48" aria-hidden="true">
+     <circle cx="24" cy="24" r="20" fill="var(--record)" stroke="currentColor" stroke-opacity=".33" stroke-width="1.8"/>
+     <circle class="cueLine" cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 24 24)"/>
+     <g class="tomoe">
+      <circle cx="24" cy="24" r="16.4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="10 6 6 30" fill="none" opacity=".65"/>
+      <use href="#mag" transform="translate(24 24) scale(.332)"/>
+      <use href="#mag" transform="translate(24 24) scale(.332) rotate(120)"/>
+      <use href="#mag" transform="translate(24 24) scale(.332) rotate(240)"/>
+     </g>
+    </svg>
+    <svg class="cueArrow" viewBox="0 0 16 12" aria-hidden="true"><path d="M1 2 8 9 15 2" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+   </button>
+  </nav>
+ </article>
+</div>
+<header>
+ <div class="brand"><svg><use href="#crest"/></svg><span>QUESTPOST</span></div>
+ <div class="tools">
+ <button class="restart" hidden aria-label="Повторить вступление" title="Повторить вступление"><svg><use href="#again"/></svg></button>
+ <button class="miniDisc" aria-label="Сменить пластинку и оформление" title="Сменить пластинку и оформление"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="5"/><path d="M6 16A10 10 0 0 1 16 6M26 16A10 10 0 0 1 16 26" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="sideName">A</span></button>
+ <div class="mixer">
+ <button aria-controls="volumeBox" aria-expanded="false" class="speaker" aria-label="Настроить громкость" aria-pressed="false"><svg viewBox="0 0 32 32"><use href="#volume"/><path class="audible" d="M20 10q6 6 0 12M24 5q11 11 0 22" fill="none" stroke="currentColor" stroke-width="2.8"/><path class="barred" d="M19 11 29 21M19 21 29 11" fill="none" stroke="currentColor" stroke-width="3.1"/></svg></button>
+ <div id="volumeBox" hidden>
+ <div class="volumeBar">
+ <button class="muteLevel" type="button" aria-label="Выключить звук"><svg viewBox="0 0 32 32"><use href="#volume"/><path class="audible" d="M20 10q6 6 0 12M24 5q11 11 0 22" fill="none" stroke="currentColor" stroke-width="2.8"/><path class="barred" d="M19 11 29 21M19 21 29 11" fill="none" stroke="currentColor" stroke-width="3.1"/></svg></button>
+ <input type="range" min="0" max="100" step="1" value="100" id="volumeLevel" aria-label="Громкость">
+ <output for="volumeLevel" id="volumeValue">100%</output>
+ </div></div></div>
+ <button id="back" hidden><svg><use href="#close"/></svg>Меню</button>
+ </div>
+</header>
+<div class="player" aria-label="Проигрыватель">
+ <div class="plinth">
+  <button class="disc" aria-label="Пластинка. Нажми для воспроизведения, веди по винилу для скретча" title="Крути пластинку мышью или пальцем. Нажми для воспроизведения">
+   <span class="platter">
+    <span class="label">
+     <svg viewBox="0 0 200 200" aria-hidden="true"><defs><path id="arc" d="M19 103a81 81 0 0 1 162 0"/><path id="arc2" d="M10 100a90 90 0 0 0 180 0"/></defs>
+      <use href="#mount"/><circle cx="100" cy="100" r="94" stroke="var(--ink)" stroke-width="2" fill="none"/>
+      <text><textPath href="#arc" text-anchor="middle" startOffset="50%">QUESTPOST RECORDS</textPath></text>
+      <text><textPath href="#arc2" text-anchor="middle" id="discText" startOffset="50%">SHOTO • SIDE A</textPath></text>
+      <use href="#crest" x="84" y="30" width="32" height="32" fill="var(--ink)" style="color:var(--ink)"/>
+     </svg>
+    </span>
+   </span>
+   <span class="shine"></span><span class="pin"></span>
+  </button>
+ </div>
+ <div class="console">
+  <div class="track" aria-live="polite"><div><span id="side"></span><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div><strong id="song"></strong></div>
+  <div class="keys">
+   <button id="prevTrack" aria-label="Предыдущая пластинка" title="Предыдущая пластинка"><svg class="prev"><use href="#next"/></svg></button>
+   <button class="toggle" aria-label="Воспроизвести"><svg><use href="#play"/></svg></button>
+   <button id="nextTrack" aria-label="Следующая пластинка" title="Следующая пластинка"><svg><use href="#next"/></svg></button>
+  </div>
+ </div>
+</div>
+<div id="cut" aria-hidden="true"><i></i><i></i><i></i><svg viewBox="-60 -60 120 120"><use href="#crest" x="-46" y="-46" width="92" height="92"/></svg></div>
+<div id="intro" class="ready" aria-label="Вступление">
+ <div class="danceWall"><video muted playsinline disablepictureinpicture preload="auto" poster="assets/First.webp" src="assets/stepsA.mp4"></video></div>
+ <div class="gateway"><span id="startError" role="status"></span>
+  <div class="brand"><svg><use href="#crest"/></svg><span>QUESTPOST</span></div>
+  <button disabled id="start"><svg><use href="#play"/></svg><span>Начать с музыкой</span></button>
+  <button disabled id="quiet">Без звука</button>
+ </div>
+ <button disabled id="skip">В меню<svg><use href="#next"/></svg></button>
+</div>
+<div id="rushRing" aria-hidden="true"></div>
+</main>
+<nav id="chooser" hidden aria-label="Варианты расположения пластинки">
+ <b>Пластинка</b>
+ <button data-set="left">Слева сверху</button>
+ <button data-set="right">Справа</button>
+ <button data-set="arc">По дуге</button>
+ <button class="test-replay" aria-label="Повторить вступление"><svg><use href="#again"/></svg><span>Повтор</span></button>
+</nav>
+<script src="profile.js?v=10"></script>
+<script src="spin.js"></script>
+
+
+<script src="stage.js?v=11"></script>
+<script src="key.js"></script>
+<script src="scene.js?v=11"></script>
+</body>
+</html>
