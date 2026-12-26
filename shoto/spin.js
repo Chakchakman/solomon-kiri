@@ -29,6 +29,9 @@
         this.ignoreClick = 0;
         this.pointer = e.pointerId;
         this.start = this.previous = this._point(e);
+        this.direction=null;
+        this.finger=e.pointerType==='touch'||e.pointerType==='pen';
+        this.radius=this.disc.getBoundingClientRect().width/2;
         this.linear = Math.hypot(this.start.x, this.start.y) < .26;
         this.dragged = false;
         disc.focus({preventScroll:true});
@@ -36,7 +39,7 @@
         this._begin();
       });
       listen(disc, 'click', e => {
-        if (e.detail && performance.now() < this.ignoreClick) {
+        if ((e.detail || this.finger) && performance.now() < this.ignoreClick) {
           e.preventDefault();
           e.stopImmediatePropagation();
         }
@@ -94,16 +97,31 @@
       const a = this.previous, b = this._point(e);
       this.previous = b;
       if (!a) return;
-      const dx = b.x - a.x, dy = b.y - a.y;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      if(!hover&&this.finger&&!this.dragged){
+        dx=b.x-this.start.x;dy=b.y-this.start.y;
+        if(Math.hypot(dx,dy)*this.radius<5)return;
+        this.dragged=true;
+        const dist=Math.hypot(dx,dy),along=Math.abs(this.start.x*dy-this.start.y*dx);
+        // Keep straight pushes predictable near the spindle and on radial swipes.
+        this.direction=this.linear||along<.36*dist?(Math.abs(dx)>=Math.abs(dy)?'x':'y'):'arc'
+      }
       if (Math.hypot(dx, dy) < .002) return;
       if (!hover && Math.hypot(b.x - this.start.x, b.y - this.start.y) > .04) this.dragged = true;
       // A circular grab follows the groove. Through the spindle, use a straight DJ push.
       const theta = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y) * 180 / Math.PI;
       const slide = (dx - .65 * dy) * 112;
       const nearAxis = Math.min(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) < .21;
-      this.pending += hover ? slide * .76 : (this.linear || nearAxis ? slide : theta);
+      let degrees=hover?slide*.76:(this.linear||nearAxis?slide:theta);
+      if(!hover&&this.finger){
+        if(this.direction==='x')degrees=dx*128;
+        else if(this.direction==='y')degrees=-dy*128;
+        else degrees=clamp(degrees,-65,65)*1.45
+      }
       this._begin();
+      this._drag(degrees);
     }
+    _drag(degrees){this.pending+=degrees}
     _begin() {
       clearTimeout(this.release);
       if (this.pointer === null) this.release = setTimeout(() => this._end(), 104);
@@ -124,8 +142,8 @@
     }
     scratch(seconds) {
       if (this.dead || !Number.isFinite(seconds)) return;
-      this.pending += clamp(seconds, -1.5, 1.5) * 200;
       this._begin();
+      this._drag(clamp(seconds,-1.5,1.5)*200);
     }
     _tick(t) {
       const dt = clamp((t - this.last) * .001, .001, .06);
@@ -339,7 +357,7 @@
       } else {
         const t = ctx.currentTime;
         this._advance(t);
-        this.voice.src.playbackRate.value = Math.abs(rate);
+        this.voice.src.playbackRate.setTargetAtTime(Math.abs(rate),t,.009);
         this.voice.rate = rate;
       }
     }
@@ -352,6 +370,91 @@
       this.ctx?.close().catch(noop);
       this.buffer = this.reverse = null;
     }
+  }
+  // A slip deck. The streamed song stays on beat while the hand moves a
+  // second needle over a short snapshot of the record. No seeks or full decode.
+  function grooveModule(){
+    class Vinyl extends AudioWorkletProcessor {
+      constructor(){
+        super();
+        this.size=Math.ceil(sampleRate*2);
+        this.ring=[new Float32Array(this.size),new Float32Array(this.size)];
+        this.slice=[new Float32Array(this.size),new Float32Array(this.size)];
+        this.reset();
+        this.port.onmessage=({data})=>{
+          if(data==='reset')this.reset();
+          else if(data==='hold'){
+            this.length=Math.min(this.write,this.size);
+            const end=this.write%this.size;
+            for(let ch=0;ch<2;ch++){
+              const src=this.ring[ch],dst=this.slice[ch];
+              if(this.write<this.size)dst.set(src.subarray(0,end));
+              else{
+                dst.set(src.subarray(end));
+                dst.set(src.subarray(0,end),this.size-end)
+              }
+            }
+            // Leave room for a push in either direction, including after a long hold.
+            this.goal=this.read=this.length-Math.min(this.length*.5,sampleRate*.85);
+            this.down=true;this.tail=this.speed=this.gain=0;
+          }else if(data==='release'){
+            this.down=false;
+            this.tail=Math.min(sampleRate*.055,Math.abs(this.goal-this.read)*.65)
+          }else if(this.down&&Number.isFinite(data)){
+            this.goal=Math.max(1,Math.min(this.length-3,this.goal+data*sampleRate))
+          }
+        }
+      }
+      reset(){
+        this.write=this.read=this.goal=this.speed=this.mix=this.gain=0;
+        this.down=false;this.tail=this.length=this.lowL=this.lowR=0
+      }
+      sample(buf,i,t){
+        const a=buf[i-1],b=buf[i],c=buf[i+1],d=buf[i+2];
+        return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+      }
+      process(inputs,outputs){
+        const input=inputs[0],output=outputs[0],size=this.size;
+        const left=input[0],right=input[1]||left;
+        if(!left)return true;
+        if(!this.down&&this.tail<=0&&this.mix===0){
+          const pos=this.write%size;
+          if(pos+left.length<=size){
+            this.ring[0].set(left,pos);this.ring[1].set(right,pos);
+            output[0].set(left);output[1].set(right);
+            this.write+=left.length;
+            return true
+          }
+        }
+        const l=this.slice[0],r=this.slice[1];
+        const ease=1/(.011*sampleRate),fade=1/(sampleRate*.024);
+        for(let i=0;i<left.length;i++){
+          const w=this.write++%size;
+          this.ring[0][w]=left[i];this.ring[1][w]=right[i];
+          const touch=this.down||this.tail>0;
+          if(this.tail>0)this.tail--;
+          if((!touch&&this.mix<=0)||this.length<6){
+            output[0][i]=left[i];output[1][i]=right[i];continue
+          }
+          this.mix=touch?Math.min(1,this.mix+fade*2):Math.max(0,this.mix-fade);
+          // Smooth acceleration through zero. Reading faster raises the pitch.
+          const target=touch?Math.max(-4,Math.min(4,(this.goal-this.read)/(.039*sampleRate))):1;
+          this.speed+=(target-this.speed)*ease;
+          this.read=Math.max(1,Math.min(this.length-3,this.read+this.speed));
+          const j=Math.floor(this.read),f=this.read-j;
+          const amp=Math.min(1,Math.abs(this.speed)*5);
+          this.gain+=(amp-this.gain)*ease*2;
+          const dry=1-this.mix,wet=this.mix*this.gain;
+          const tone=.94/(1+.34*Math.max(0,Math.abs(this.speed)-1));
+          this.lowL+=tone*(this.sample(l,j,f)-this.lowL);
+          this.lowR+=tone*(this.sample(r,j,f)-this.lowR);
+          output[0][i]=left[i]*dry+wet*this.lowL;
+          output[1][i]=right[i]*dry+wet*this.lowR
+        }
+        return true
+      }
+    }
+    registerProcessor('vinyl',Vinyl)
   }
   // One streaming element across the dance, menu and chapters. Starting it on
   // the original tap keeps Android audio focus and avoids decoding a whole LP.
@@ -377,6 +480,65 @@
       });
       a.addEventListener('error',()=>{if(a.error&&this.playing)this._fail(this.ticket)});
     }
+    // Unlock on the play gesture. Only route the element once the processor is
+    // ready, so an unavailable AudioWorklet never prevents the native player.
+    _unlock(){
+      const Context=window.AudioContext||window.webkitAudioContext;
+      if(!Context||!window.AudioWorkletNode||!window.isSecureContext||this.noFx){this.noFx=true;return}
+      if(this.fx){
+        if(this.fx.state!=='running')this.fx.resume().catch(noop);
+        return
+      }
+      try{
+        const ctx=this.fx=new Context({latencyHint:'interactive'});
+        const ready=ctx.resume();
+        const code='('+grooveModule.toString()+')()';
+        const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+        Promise.all([ready,ctx.audioWorklet.addModule(url)]).then(()=>{
+          if(this.dead)return;
+          const node=new AudioWorkletNode(ctx,'vinyl',{outputChannelCount:[2]});
+          node.connect(ctx.destination);
+          const input=ctx.createMediaElementSource(this.stream);
+          const bypass=()=>{
+            input.disconnect();node.disconnect();input.connect(ctx.destination);
+            this.needle=null;this.noFx=true
+          };
+          node.onprocessorerror=bypass;
+          try{
+            input.connect(node);
+            this.needle=node.port;
+            if(this.scratching&&this.playing)this.needle.postMessage('hold')
+          }catch{bypass()}
+        }).catch(()=>{
+          this.noFx=true;ctx.close().catch(noop)
+        }).finally(()=>URL.revokeObjectURL(url))
+      }catch{this.noFx=true}
+    }
+    _begin(){
+      if(!this.scratching&&this.playing){
+        this._unlock();
+        this.needle?.postMessage('hold')
+      }
+      super._begin()
+    }
+    _end(){
+      if(this.scratching)this.needle?.postMessage('release');
+      if(this.noFx&&this.stream){
+        this.stream.playbackRate=1;
+        this.stream.preservesPitch=true
+      }
+      super._end()
+    }
+    _drag(degrees){
+      this.pending+=degrees;
+      if(!this.playing)return;
+      if(this.needle)this.needle.postMessage(degrees/200);
+      else if(this.noFx&&this.scratching){
+        const audio=this.stream;
+        audio.preservesPitch=false;
+        audio.playbackRate=clamp(Math.abs(degrees)/5,.5,3);
+      }
+    }
     _select(){
       const {src}=this.tracks[this.index];
       const a=this.stream;
@@ -394,6 +556,8 @@
       a.volume=this.level*.84*(this.tracks[this.index].gain||1);
     }
     async _play(cue){
+      clearTimeout(this.park);
+      this._unlock();
       const id=++this.ticket;
       const a=this.stream;
       this._select();
@@ -419,33 +583,27 @@
       super._cancel();
       a.pause();
       a.playbackRate=1;
-      this.seekOffset=0;
+      this.needle?.postMessage('reset');
+      // Let the audio thread sleep on pause, never between sides of a record.
+      clearTimeout(this.park);
+      this.park=setTimeout(()=>{
+        if(!this.playing&&this.fx?.state==='running')this.fx.suspend().catch(noop)
+      },350);
     }
     visibility(){
-      if(!this.playing)return;
+      if(!this.playing){this._end();return}
       if(document.hidden){
-        this.suspended=true;this._end();this.stream.pause()
+        this.suspended=true;this._end();this.stream.pause();
+        if(this.fx?.state==='running')this.fx.suspend().catch(noop)
       }else if(this.suspended){
         this._play(this.stream.currentTime)
       }
     }
-    // Scrub short sections of the native stream without allocating reverse PCM.
-    _tick(t){
-      const before=this.pending;
-      super._tick(t);
-      const a=this.stream;
-      if(!a||!this.playing||document.hidden||!Number.isFinite(a.duration))return;
-      if(this.scratching){
-        this.seekOffset=(this.seekOffset||0)+(before-this.pending)/200;
-        if(Math.abs(this.seekOffset)>.04&&t-(this.seekTime||0)>75){
-          a.currentTime=wrap(a.currentTime+this.seekOffset,a.duration);
-          this.seekOffset=0;this.seekTime=t;
-        }
-      }else this.seekOffset=0;
-    }
     get position(){return this.stream.currentTime}
     destroy(){
       super.destroy();
+      clearTimeout(this.park);
+      this.fx?.close().catch(noop);
       this.stream.removeAttribute('src');this.stream.load()
     }
   }
