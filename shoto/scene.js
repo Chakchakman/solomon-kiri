@@ -3,6 +3,11 @@
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const $stage=$('#stage'),cover=$('#cover'),read=$('#detail'),title=$('#topic'),back=$('#back'),intro=$('#intro');
 const {sections,tracks}=window.SHOTO;
+const mobile=window.shotoMobile;
+function showImage(image){
+ if(image?.dataset.src){image.src=image.dataset.src;delete image.dataset.src}
+}
+if(!mobile)all('img[data-src]').forEach(showImage);
 const restart=$('.restart');
 function syncReplay(){
  const hidden=!intro.hidden||busy||active!==-1||cover.hidden;
@@ -108,6 +113,7 @@ $('#story').addEventListener('scroll',fadeStory,{passive:true});
 new ResizeObserver(fadeStory).observe($('#story'));
 document.fonts.ready.then(fadeStory);
 function showDetail(n,focus){
+ if(n===0)showImage($("#wardrobe"));
  const data=sections[n];
  cover.hidden=true;read.hidden=back.hidden=false;
  $('.player').inert=n!==0; $stage.classList.add('read'); $stage.classList.toggle('look',n===0);
@@ -158,6 +164,7 @@ if(nativeInk){
  }
 }
 const limit01=v=>Math.min(1,Math.max(0,v));
+let onScreen=true;
 let queued=null,phase=0,currentMovie=null,flight=null,idle=null;
 function warm(v,how='auto'){
  if(v.dataset.file&&!v.hasAttribute('src')){
@@ -180,7 +187,7 @@ entries.forEach((e,i)=>{
  let hint;
  e.addEventListener('pointerenter',()=>{hint=setTimeout(()=>prefetch(i),100)});
  e.addEventListener('pointerleave',()=>clearTimeout(hint));
- for(const ev of ['focus','pointerdown'])e.addEventListener(ev,()=>prefetch(i),{passive:true});
+ for(const ev of mobile?['pointerdown']:['focus','pointerdown'])e.addEventListener(ev,()=>prefetch(i),{passive:true});
 });
 function stopTake(){
  ++phase;
@@ -203,7 +210,7 @@ function playTake(n){
  let handle=0,raf=0,heartbeat=0,last=-1,primed=false,request=0;
  let lastTime=-1,stoppedAt=performance.now(),retries=0,paintedAt=0;
  const owns=()=>phase===id&&currentMovie===video;
- const awake=()=>owns()&&!document.hidden&&intro.hidden&&!less.matches;
+ const awake=()=>owns()&&onScreen&&!document.hidden&&intro.hidden&&!less.matches;
  const cancel=()=>{
   if(handle)video.cancelVideoFrameCallback?.(handle);
   cancelAnimationFrame(raf);clearTimeout(heartbeat);
@@ -268,7 +275,7 @@ function playTake(n){
   retries=0;lastTime=-1;
   if(video.paused)start();else{showFrame();schedule()}
  }};
- if(!document.hidden)start()
+ if(onScreen&&!document.hidden)start()
 }
 function stageAt(n){
  const sky=$('#lastSky');
@@ -321,10 +328,11 @@ const directClip=(a,b)=>document.getElementById(edgeIds[a+1][b+1]);
 let preloadId=0;
 function primeLinks(n){
  const id=++preloadId;
- if(less.matches||economical)return;
+ if(less.matches||economical||!onScreen)return;
  const order=n<0?[selected,(selected+1)%3,(selected+2)%3]:[-1,(n+1)%3,(n+2)%3];
+ if(mobile)order.length=1;
  order.forEach((to,i)=>setTimeout(()=>{
-   if(id!==preloadId||active!==n||document.hidden||busy||!intro.hidden||less.matches)return;
+   if(!onScreen||id!==preloadId||active!==n||document.hidden||busy||!intro.hidden||less.matches)return;
    cue(directClip(n,to))
  },[45,310,575][i]))
 }
@@ -406,7 +414,7 @@ async function playRoute(route){
  if(nextLoop.hasAttribute('src')||v.readyState>=2)cue(nextLoop);
  if(!await startGesture(route,v)||expired())return false;
  // Keep the return clip ahead of speculative loads for neighbouring chapters.
- if(b>=0&&!economical)cue(directClip(b,-1));
+ if(b>=0&&!economical&&!mobile)cue(directClip(b,-1));
  cue(nextLoop);
  const drawNative=isInk(v);
  const stats=v.getVideoPlaybackQuality?.();
@@ -464,7 +472,7 @@ async function playRoute(route){
   const time=v.currentTime,now=performance.now();
   if(wasHidden||time!==lastTime||route.resumed){
    clock=now;lastTime=time;wasHidden=route.resumed=false;
-   $stage.classList.remove('buffering')
+   if($stage.classList.contains('buffering'))$stage.classList.remove('buffering')
   }
   if(v.error||now-clock>6500)return false;
   if(!v.ended&&now>resumeAt&&(v.paused||now-clock>1200)){
@@ -496,8 +504,9 @@ async function playRoute(route){
   if(!primed&&progress>.60&&!economical){
    primed=true;
    const next=queued??(b<0?selected:(b+1)%3);
-   if(b!==next)cue(directClip(b,next));
-   if(b>=0&&a>=0&&queued===null)cue(directClip(b,a))
+   if(mobile&&b>=0&&queued===null)cue(directClip(b,-1));
+   else if(b!==next)cue(directClip(b,next));
+   if(!mobile&&b>=0&&a>=0&&queued===null)cue(directClip(b,a))
   }
   if(progress>=.908&&!started){
    started=true;
@@ -535,6 +544,7 @@ async function switchTo(n,focus=true){
  if(!intro.hidden)return;
  if(busy){queued=n;if(n!==goal&&!economical)cue(directClip(goal,n));return}
  if(n===active)return;
+ if(n>=0)showImage(poses[n+1].querySelector(".base"));
  busy=true;goal=n;syncReplay();openMixer(false);
  if(travel)land();
  if($stage.classList.contains('study'))setOutfit(false);
@@ -586,7 +596,7 @@ async function switchTo(n,focus=true){
  }
 }
 function restoreMovies(){
- if(document.hidden||!intro.hidden||less.matches)return;
+ if(document.hidden||!onScreen||!intro.hidden||less.matches)return;
  idle?.resume();
  if(crossing){
   crossing.resumed=true;
@@ -599,6 +609,13 @@ document.addEventListener('visibilitychange',()=>{
  currentMovie?.pause();flight?.pause()
 });
 window.addEventListener('pageshow',restoreMovies);
+if(mobile)new IntersectionObserver(entries=>{
+ const visible=entries[entries.length-1].isIntersecting;
+ if(visible===onScreen)return;
+ onScreen=visible;
+ if(visible)restoreMovies();
+ else if(intro.hidden&&!busy){idle?.cancel();currentMovie?.pause()}
+}).observe($stage);
 less.addEventListener('change',()=>{if(intro.hidden&&!busy)playTake(active)});
 $('#prevPage').onclick=()=>navigate(-1);
 $('#nextPage').onclick=()=>navigate(1);
@@ -618,7 +635,7 @@ function colorTurn(index){
   pulse.getAnimations().forEach(a=>a.cancel());
   motion(pulse,[{opacity:.87,scale:.11},{opacity:.68,offset:.57},{opacity:0,scale:4.45}],755,0,'cubic-bezier(.28,.59,.31,1)')
  }
- if(!document.startViewTransition||busy||navigator.hardwareConcurrency<=4){swap();spread();return}
+ if(mobile||!document.startViewTransition||busy||navigator.hardwareConcurrency<=4){swap();spread();return}
  shift?.skipTransition();
  const job=shift=document.startViewTransition(swap);
  job.ready.then(()=>{
@@ -738,6 +755,7 @@ all('#chooser button').forEach(btn=>btn.addEventListener('click',async()=>{
 }));
 
 const movie=$('#intro video'), gate=$('.gateway'), wall=$('.danceWall');
+movie.src=mobile?movie.dataset.phone:movie.dataset.file;
 const lock=(yes)=>[$('header'),player,cover,read].forEach(n=>n.inert=yes);
 let ticket=0,frame,manual=false,mix=false,baseSpeed=1,hasAudio=false,launched=false;
 const sec=5.76;
@@ -779,7 +797,7 @@ function endIntro(focus=false){
  movie.pause();movie.muted=true;
  const hold=ticket;
  setTimeout(()=>{if(hold===ticket&&intro.hidden&&movie.paused&&movie.readyState>=1&&movie.currentTime>.01)movie.currentTime=0},420);
- if(hasAudio&&deck.playing&&deck.loading){
+ if(!deck.stream&&hasAudio&&deck.playing&&deck.loading){
   if(cueReady)deck.releaseCue(elapsed);
   else{
    const token=soundTicket;
@@ -787,7 +805,7 @@ function endIntro(focus=false){
     if(ok&&token===soundTicket&&deck.loading&&intro.hidden)deck.releaseCue(elapsed);
    })
   }
- }else if(hasAudio&&!mix)deck.pause();
+ }else if(!deck.stream&&hasAudio&&!mix)deck.pause();
  hasAudio=false;mix=false;launched=false;
  intro.hidden=true;intro.classList.remove('ready','waiting','running');
  intro.style.opacity='';$stage.classList.remove('dancing','revealing');
@@ -806,10 +824,15 @@ function timeFrame(id){
   intro.classList.add('running');intro.classList.remove('waiting')
  }
  // Side A carries its own exact 5.76-second music cue. No full-track wait on start.
- if(hasAudio&&deck.index!==0&&cueReady&&deck.loading&&animating)deck.releaseCue(t/baseSpeed);
+ if(!deck.stream&&hasAudio&&deck.index!==0&&cueReady&&deck.loading&&animating)deck.releaseCue(t/baseSpeed);
+ if(deck.stream&&hasAudio&&cueReady&&animating&&deck.playing&&!deck.loading&&!deck.stream.seeking&&t<sec-.35){
+  const expected=tracks[deck.index].cue+t/baseSpeed;
+  if(Math.abs(deck.position-expected)>.22)deck.stream.currentTime=expected;
+  cueReady=false
+ }
  if(ratio>.52&&!preparingHome){
   preparingHome=true;cue(loops[0]);
-  if(!less.matches&&!economical)cue(directClip(-1,selected))
+  if(!mobile&&!less.matches&&!economical)cue(directClip(-1,selected))
  }
  positionMovie(ratio);
  if(ratio>=.912&&!launched){
@@ -844,7 +867,7 @@ async function dance(sound){
  gate.inert=true;
  if(movie.error||movie.networkState===3)movie.load();
  if(movie.ended||movie.currentTime>.002)movie.currentTime=0;
- movie.muted=!sound||deck.index!==0||deck.level===0;
+ movie.muted=mobile||!sound||deck.index!==0||deck.level===0;
  movie.playbackRate=baseSpeed=tracks[deck.index].introSpeed;
  if(!sound)deck.pause();
  pendingSound=sound?deck.prime():Promise.resolve(false);
@@ -856,8 +879,16 @@ async function dance(sound){
    deck.introGain=output
   }catch{}
  }
- const playNow=movie.play();
  pendingSound.then(ok=>{if(token===soundTicket)cueReady=!!ok});
+ // Mobile audio was unlocked by the tap. Let its first samples arrive before
+ // moving the muted picture, with a bounded wait if audio is unavailable.
+ if(deck.stream&&sound){
+  let timeout;
+  await Promise.race([pendingSound,new Promise(resolve=>{timeout=setTimeout(resolve,2400)})]);
+  clearTimeout(timeout);
+  if(id!==ticket||document.hidden||intro.hidden)return
+ }
+ const playNow=movie.play();
  try{
   await playNow;
  }catch(e){

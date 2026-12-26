@@ -6,6 +6,8 @@
   const ease = (dt, seconds) => 1 - Math.exp(-dt / seconds);
   const noop = () => {};
 
+  const touch=window.shotoMobile=!!(navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+    matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints);
   class SpinDeck {
     constructor({disc, tracks, onChange = noop, onRotate = noop}) {
       if (!disc || !tracks?.length) throw new Error('Не задан диск или список треков');
@@ -58,6 +60,7 @@
       listen(window, 'blur', () => this._end());
       listen(document, 'visibilitychange', () => {
         this.last = performance.now();
+        if(this.stream){this.visibility();return}
         if (document.hidden) {
           this._end();
           this._stop();
@@ -350,5 +353,101 @@
       this.buffer = this.reverse = null;
     }
   }
-  window.SpinDeck = SpinDeck;
+  // One streaming element across the dance, menu and chapters. Starting it on
+  // the original tap keeps Android audio focus and avoids decoding a whole LP.
+  class MobileDeck extends SpinDeck {
+    constructor(options) {
+      super(options);
+      const a=this.stream=new Audio();
+      a.loop=true;
+      a.preload='metadata';
+      a.setAttribute('playsinline','');
+      a.addEventListener('playing',()=>{
+        if(!this.playing||document.hidden){a.pause();return}
+        if(this.loading){this.loading=false;this._emit()}
+      });
+      a.addEventListener('waiting',()=>{
+        if(this.playing&&!a.paused&&!this.loading){this.loading=true;this._emit()}
+      });
+      a.addEventListener('pause',()=>{
+        // A system interruption (e.g. a call) must not leave a false pause icon.
+        if(a.paused&&!document.hidden&&!this.suspended&&this.playing&&!a.error){
+          this._cancel();this._emit()
+        }
+      });
+      a.addEventListener('error',()=>{if(a.error&&this.playing)this._fail(this.ticket)});
+    }
+    _select(){
+      const {src}=this.tracks[this.index];
+      const a=this.stream;
+      if(this.source!==src||a.error){
+        this.source=src;
+        a.src=window.SHOTO_AUDIO?.[src]||src;
+      }
+      this.setLevel(this.level);
+    }
+    setLevel(value){
+      this.level=clamp(value,0,1);
+      const a=this.stream;
+      if(!a)return;
+      a.muted=!this.level;
+      a.volume=this.level*.84*(this.tracks[this.index].gain||1);
+    }
+    async _play(cue){
+      const id=++this.ticket;
+      const a=this.stream;
+      this._select();
+      this.error=null;
+      this.playing=this.loading=true;
+      this.suspended=false;
+      this._emit();
+      try{
+        const start=Number.isFinite(cue)?cue:this.offset;
+        if(Math.abs(a.currentTime-start)>.04)a.currentTime=start;
+        await a.play();
+        if(id!==this.ticket)return;
+        this.loading=false;this._emit();
+        return true
+      }catch(e){
+        if(!this.suspended)this._fail(id)
+      }
+    }
+    _cancel(){
+      const a=this.stream;
+      this.offset=a.currentTime;
+      this.suspended=false;
+      super._cancel();
+      a.pause();
+      a.playbackRate=1;
+      this.seekOffset=0;
+    }
+    visibility(){
+      if(!this.playing)return;
+      if(document.hidden){
+        this.suspended=true;this._end();this.stream.pause()
+      }else if(this.suspended){
+        this._play(this.stream.currentTime)
+      }
+    }
+    // Scrub short sections of the native stream without allocating reverse PCM.
+    _tick(t){
+      const before=this.pending;
+      super._tick(t);
+      const a=this.stream;
+      if(!a||!this.playing||document.hidden||!Number.isFinite(a.duration))return;
+      if(this.scratching){
+        this.seekOffset=(this.seekOffset||0)+(before-this.pending)/200;
+        if(Math.abs(this.seekOffset)>.04&&t-(this.seekTime||0)>75){
+          a.currentTime=wrap(a.currentTime+this.seekOffset,a.duration);
+          this.seekOffset=0;this.seekTime=t;
+        }
+      }else this.seekOffset=0;
+    }
+    get position(){return this.stream.currentTime}
+    destroy(){
+      super.destroy();
+      this.stream.removeAttribute('src');this.stream.load()
+    }
+  }
+  window.SpinDeck = touch?MobileDeck:SpinDeck;
 })();

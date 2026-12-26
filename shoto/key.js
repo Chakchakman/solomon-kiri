@@ -106,7 +106,7 @@
    // Use the on-screen pixel density for the fallback. The GPU path keeps the full master.
    const portrait=vw!==vh;
    const room=Math.min(innerHeight*1.24,innerWidth*1.42);
-   const limit=Math.min(vh,canvas.id==="gestureFilm"?560:800,Math.max(480,Math.ceil(room*Math.min(1.9,devicePixelRatio)*1.06/20)*20));
+   const limit=Math.min(vh,canvas.id==="gestureFilm"?(window.shotoMobile?480:560):(window.shotoMobile?600:800),Math.max(480,Math.ceil(room*Math.min(1.9,devicePixelRatio)*1.06/20)*20));
    const cw=portrait?limit*4/5:limit;
    if(canvas.width!==cw)canvas.width=cw;
    if(canvas.height!==limit)canvas.height=limit;

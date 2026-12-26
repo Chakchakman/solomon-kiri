@@ -2,6 +2,7 @@
 (()=>{
 'use strict';
 const $=q=>document.querySelector(q), root=$('#stage'),quiet=matchMedia('(prefers-reduced-motion:reduce)');
+const mobile=window.shotoMobile;
 const below=$('#current'),above=$('#sparks'), g=below.getContext('2d'),fx=above.getContext('2d');
 let W=1,H=1,u=1,small=false, mode=-1, entered=0, t=0,last=0,rx=0,ry=0,tx=0,ty=0;
 const tau=2*Math.PI, {cos,sin,pow}=Math, lerp=(x,y,k)=>x+(y-x)*k,clamp=x=>Math.max(0,Math.min(1,x)),cubic=x=>x*x*(3-2*x);
@@ -12,7 +13,7 @@ const dust=Array.from({length:185},()=>[rand(),rand(),rand(),rand()]);
 function resize(){
  deckDirty=true;W=root.clientWidth;H=root.clientHeight;
  small=W/H<=.8;u=Math.min(W/1200,H/750);
- const s=Math.min(devicePixelRatio||1,1.35,1280/W,1100/H);
+ const s=Math.min(devicePixelRatio||1,mobile?1:1.35,1280/W,1100/H);
  for(const canvas of [below,above]){
   canvas.width=Math.ceil(W*s);canvas.height=Math.ceil(H*s);
   canvas.getContext('2d').setTransform(s,0,0,s,0,0)
@@ -67,7 +68,7 @@ function record(x,y,R,spin){
 }
 function burst(x,y,r,elapsed){
  const e=clamp(elapsed/.6),ang=.3+sin(t*.4)*.08;
- for(let j=0;j<68;j++){
+ for(let j=0;j<(mobile?36:68);j++){
    const [a,b,c,d]=dust[j];
    let phi=6.283*a+ang,rad=r*(.5+b*.77+((t*.33+c)%1)*.51)*(.81+.19*e);
    let len=r*(.35+d*.97);
@@ -124,7 +125,7 @@ function prepareFish(v){
 // On fast connections, the other side can be primed once the current loop is safe.
 function prepareOther(v){
  const net=navigator.connection;
- if(v!==swimming||v.paused||net?.saveData||(net?.effectiveType&&net.effectiveType!=='4g'))return;
+ if(mobile||v!==swimming||v.paused||net?.saveData||(net?.effectiveType&&net.effectiveType!=='4g'))return;
  if(v.buffered.length&&v.buffered.end(0)>=v.duration-.05)prepareFish(v===shoal[0]?shoal[1]:shoal[0])
 }
 function retryFish(v){
@@ -189,7 +190,7 @@ let raf,visible=true,nextDraw=0,deckDirty=true,prevX=0,prevY=0;
 function animate(now){
  raf=0;
  if(!visible||document.hidden||quiet.matches)return;
- const step=t-entered<.85&&W<850?1000/60:1000/30;
+ const step=mobile?1000/30:t-entered<.85&&W<850?1000/60:1000/30;
  if(now>=nextDraw-1){
    const delta=Math.min(.15,Math.max(0,now-last)/1000);
    last=now;t+=delta;

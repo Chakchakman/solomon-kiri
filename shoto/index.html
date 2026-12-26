@@ -24,7 +24,7 @@
 <symbol id="mount" viewBox="0 0 200 200"><circle r="100" cx="100" cy="100"/><path d="M0 114 58 103 96 68 122 90 139 78 198 114ZM0 129 120 116 200 128ZM5 140 103 130 195 145ZM24 158 69 145 188 154Z" fill="var(--ink)"/><path d="m75 90 21-22 17 16-12-4-2 7-10-6Z" fill="var(--bone)"/></symbol>
 </defs>
 </svg>
-<main class="scene dancing" id="stage" data-version="13" aria-labelledby="name">
+<main class="scene dancing" id="stage" data-version="14" aria-labelledby="name">
 <div class="sky" aria-hidden="true"></div><div id="lastSky" aria-hidden="true"></div>
 <div id="river" aria-hidden="true">
   <video id="goldfish" loop preload="none" playsinline disablepictureinpicture muted poster="assets/amber.webp" data-file="assets/amber.mp4?v=13"></video>
@@ -58,18 +58,18 @@
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="metadata" data-file="assets/settleHD.mp4"></video>
 <span class="flashpoint"></span><span class="flashpoint steel"></span></div>
 <div class="pose hair">
-<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Lock.webp" alt="">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Lock.webp" alt="">
 <canvas class="drawn" width="1" height="1"></canvas>
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/combStay.mp4"></video>
 
 <span class="flashpoint"></span><span class="flashpoint steel"></span></div>
 <div class="pose rebel">
-<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Grit.webp" alt="">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Grit.webp" alt="">
 <canvas class="drawn" width="1" height="1"></canvas>
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/dareStay.mp4"></video>
 <span class="flashpoint"></span></div>
 <div class="pose blade">
-<img decoding="async" fetchpriority="low" draggable="false" class="base" src="assets/Saber.webp" alt="">
+<img decoding="async" fetchpriority="low" draggable="false" class="base" data-src="assets/Saber.webp" alt="">
 <canvas class="drawn" width="1" height="1"></canvas>
 <video class="filmSrc" muted playsinline disablepictureinpicture loop preload="none" data-file="assets/bladeStay.mp4"></video>
 <span class="flashpoint"></span></div>
@@ -98,7 +98,7 @@
 <div id="detail" hidden>
  <div class="inkwell"></div>
  <button id="fit" title="Посмотреть Шото в полный рост"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 12V2H12V5H5V12ZM20 2H30V12H27V5H20ZM2 20H5V27H12V30H2ZM27 20H30V30H20V27H27Z"/></svg><span>В полный рост</span></button>
- <img id="wardrobe" src="assets/Stance.webp" alt="Шото в полный рост, с мечом за плечом" hidden>
+ <img id="wardrobe" data-src="assets/Stance.webp" alt="Шото в полный рост, с мечом за плечом" hidden>
  <article aria-labelledby="topic">
   <div class="folio"><span>Шото</span><b></b><span id="page"></span></div>
   <h2 id="topic" tabindex="-1"></h2>
@@ -163,7 +163,7 @@
 </div>
 <div id="cut" aria-hidden="true"><i></i><i></i><i></i><svg viewBox="-60 -60 120 120"><use href="#crest" x="-46" y="-46" width="92" height="92"/></svg></div>
 <div id="intro" class="ready" aria-label="Вступление">
- <div class="danceWall"><video muted playsinline disablepictureinpicture preload="auto" poster="assets/First.webp" src="assets/stepsA.mp4"></video></div>
+ <div class="danceWall"><video muted playsinline disablepictureinpicture preload="auto" poster="assets/First.webp" data-file="assets/stepsA.mp4" data-phone="assets/stepsPhone.mp4"></video></div>
  <div class="gateway"><span id="startError" role="status"></span>
   <div class="brand"><svg><use href="#crest"/></svg><span>QUESTPOST</span></div>
   <button disabled id="start"><svg><use href="#play"/></svg><span>Начать с музыкой</span></button>
@@ -181,11 +181,11 @@
  <button class="test-replay" aria-label="Повторить вступление"><svg><use href="#again"/></svg><span>Повтор</span></button>
 </nav>
 <script src="profile.js?v=10"></script>
-<script src="spin.js"></script>
+<script src="spin.js?v=14"></script>
 
 
-<script src="stage.js?v=13"></script>
-<script src="key.js"></script>
-<script src="scene.js?v=13"></script>
+<script src="stage.js?v=14"></script>
+<script src="key.js?v=14"></script>
+<script src="scene.js?v=14"></script>
 </body>
 </html>
