@@ -809,8 +809,7 @@ function timeFrame(id){
  if(hasAudio&&deck.index!==0&&cueReady&&deck.loading&&animating)deck.releaseCue(t/baseSpeed);
  if(ratio>.52&&!preparingHome){
   preparingHome=true;cue(loops[0]);
-  const fish=$stage.dataset.side==='B'?$('#catfish'):$('#goldfish');
-  if(!less.matches){warm(fish);if(!economical)cue(directClip(-1,selected))}
+  if(!less.matches&&!economical)cue(directClip(-1,selected))
  }
  positionMovie(ratio);
  if(ratio>=.912&&!launched){

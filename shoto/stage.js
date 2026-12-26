@@ -114,28 +114,53 @@ function weather(dt){
 }
 const occluded=()=>root.classList.contains('dancing')&&!root.classList.contains('revealing');
 const shoal=[$('#goldfish'),$('#catfish')];
-function fish(){
- const show=mode<1&&!occluded()&&!document.hidden&&visible&&!root.classList.contains('study');
- const which=Number(root.dataset.side==='B');
- shoal.forEach((v,i)=>{
-  if(!show||i!==which||quiet.matches){if(!v.paused)v.pause();return}
-  if(!v.hasAttribute('src')&&v.dataset.file){
-   v.src=v.dataset.file;v.removeAttribute('data-file');v.preload='auto'
-  }
-  v.muted=true;
-  if(v.paused)v.play().catch(()=>{});
- })
+// Buffer behind the intro without starting a play/pause race in a lazy iframe.
+let swimming=null,fishRetry=0,attempt=0;
+function prepareFish(v){
+ if(!v.dataset.file||quiet.matches||document.hidden||!visible)return;
+ v.muted=true;v.preload='auto';v.src=v.dataset.file;
+ delete v.dataset.file
 }
-// Resume just the visible shoal. Never start a second theme or override reduced motion.
-let fishRetry=0;
-function retryFish(){
- clearTimeout(fishRetry);
- if(!visible||document.hidden||quiet.matches||occluded()||mode>0||root.classList.contains('study'))return;
- fishRetry=setTimeout(fish,360)
+// On fast connections, the other side can be primed once the current loop is safe.
+function prepareOther(v){
+ const net=navigator.connection;
+ if(v!==swimming||v.paused||net?.saveData||(net?.effectiveType&&net.effectiveType!=='4g'))return;
+ if(v.buffered.length&&v.buffered.end(0)>=v.duration-.05)prepareFish(v===shoal[0]?shoal[1]:shoal[0])
+}
+function retryFish(v){
+ if(v!==swimming||!v.paused||fishRetry||attempt>=3)return;
+ fishRetry=setTimeout(()=>{fishRetry=0;fish()},[60,200,650][attempt++])
+}
+function fish(){
+ const active=shoal[Number(root.dataset.side==='B')];
+ const show=visible&&!document.hidden&&!quiet.matches&&mode<1&&!root.classList.contains('study');
+ if(show)prepareFish(active);
+ const next=show&&!occluded()?active:null;
+ if(next!==swimming){
+  clearTimeout(fishRetry);fishRetry=attempt=0;
+  const old=swimming;swimming=next;
+  if(old&&!old.paused)old.pause()
+ }
+ if(!next||!next.paused||fishRetry)return;
+ next.muted=true;
+ next.play().catch(()=>retryFish(next))
 }
 for(const v of shoal){
- v.addEventListener('pause',retryFish);
- v.addEventListener('canplay',()=>{if(v.paused)retryFish()})
+ v.addEventListener('pause',()=>retryFish(v));
+ v.addEventListener('playing',()=>{if(swimming===v)attempt=0;prepareOther(v)});
+ v.addEventListener('progress',()=>prepareOther(v));
+ v.addEventListener('canplay',()=>{if(swimming===v&&v.paused)fish()})
+}
+// Unlock muted playback again on a gesture if the browser suspended the frame.
+function wakeFish(){
+ if(!swimming?.paused)return;
+ clearTimeout(fishRetry);fishRetry=attempt=0;fish()
+}
+root.addEventListener('pointerdown',wakeFish,{passive:true});
+root.addEventListener('keydown',wakeFish);
+for(const button of document.querySelectorAll('#prevTrack,#nextTrack,.miniDisc')){
+ const prime=()=>prepareFish(shoal[Number(root.dataset.side!=='B')]);
+ for(const ev of ['pointerenter','focus','pointerdown'])button.addEventListener(ev,prime,{passive:true})
 }
 window.addEventListener('pageshow',running);
 
@@ -198,7 +223,7 @@ window.shotoShow=n=>{
 root.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){tx=e.clientX/W-.5;ty=e.clientY/H-.5}},{passive:true});
 root.addEventListener('pointerleave',()=>{tx=ty=0});
 new ResizeObserver(resize).observe(root);
-new IntersectionObserver(([e])=>{visible=e.isIntersecting;running()}).observe(root);
+new IntersectionObserver(entries=>{visible=entries[entries.length-1].isIntersecting;running()}).observe(root);
 document.addEventListener('visibilitychange',running);quiet.addEventListener('change',running);
 resize();running()
 })();
